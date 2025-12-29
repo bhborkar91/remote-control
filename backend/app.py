@@ -1,22 +1,13 @@
 from flask import Flask, jsonify, request
-from constants import ACTIONS
+from flask_cors import CORS
+from base import RootApp,MessageApp
 
 app = Flask(__name__)
+CORS(app)  # Enable CORS for all routes
 
-
-@app.route('/actions', methods=['GET'])
-def get_actions():
-    """Return a list of descriptions for all available actions."""
-    action_descriptions = []
-    
-    for action_class in ACTIONS:
-        payload_class = action_class.get_payload_class()
-        payload_instance = payload_class()
-        action_descriptions.append(payload_instance.describe())
-    
-    return jsonify(action_descriptions)
-
-
+apps = {
+    "message": MessageApp()
+}
 
 if __name__ == '__main__':
     app.run(debug=True)
