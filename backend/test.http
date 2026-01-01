@@ -1,0 +1,37 @@
+### Get list of all apps
+GET http://localhost:5000/apps
+
+### Get root app
+GET http://localhost:5000/apps/root
+
+### Get message app
+GET http://localhost:5000/apps/message
+
+### Post to message app (initial message)
+POST http://localhost:5000/apps/message
+Content-Type: application/json
+
+{
+  "message": "Hello, how are you?",
+  "history": ""
+}
+
+### Post to message app (follow-up message)
+POST http://localhost:5000/apps/message
+Content-Type: application/json
+
+{
+  "message": "Tell me more",
+  "history": "User: Hello, how are you?\nBot: This is a response to 'Hello, how are you?'"
+}
+
+### Test non-existent app (should return 404)
+GET http://localhost:5000/apps/nonexistent
+
+### Test POST on app without post method (should return 405)
+POST http://localhost:5000/apps/root
+Content-Type: application/json
+
+{
+  "data": "test"
+}

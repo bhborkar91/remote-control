@@ -1,13 +1,49 @@
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, session
 from flask_cors import CORS
-from base import RootApp,MessageApp
+from base import RootApp, MessageApp, Context
+import os
 
 app = Flask(__name__)
-CORS(app)  # Enable CORS for all routes
+app.secret_key = os.environ.get('SECRET_KEY', 'dev-secret-key-change-in-production')
+CORS(app, supports_credentials=True)  # Enable CORS for all routes with credentials
 
 apps = {
+    "root": RootApp(),
     "message": MessageApp()
 }
+
+@app.route('/apps', methods=['GET'])
+def get_apps():
+    """Get a list of all available apps"""
+    app_list = list(apps.keys())
+    return jsonify({"apps": app_list})
+
+@app.route('/apps/<appname>', methods=['GET'])
+def get_app(appname):
+    """Call the get method on the specified app"""
+    if appname not in apps:
+        return jsonify({"error": "App not found"}), 404
+    
+    app_instance = apps[appname]
+    context = Context(session)
+    result = app_instance.get(context)
+    return jsonify(result.describe())
+
+@app.route('/apps/<appname>', methods=['POST'])
+def post_app(appname):
+    """Call the post method on the specified app"""
+    if appname not in apps:
+        return jsonify({"error": "App not found"}), 404
+    
+    app_instance = apps[appname]
+    data = request.get_json() or {}
+    
+    if not hasattr(app_instance, 'post'):
+        return jsonify({"error": "App does not support POST method"}), 405
+    
+    context = Context(session, data)
+    result = app_instance.post(context)
+    return jsonify(result.describe())
 
 if __name__ == '__main__':
     app.run(debug=True)
