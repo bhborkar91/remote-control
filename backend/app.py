@@ -1,6 +1,7 @@
 from flask import Flask, jsonify, request, session
 from flask_cors import CORS
-from base import RootApp, MessageApp, Context
+from context import Context
+from apps import RootApp, MessageApp
 import os
 
 app = Flask(__name__)
