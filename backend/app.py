@@ -1,7 +1,7 @@
 from flask import Flask, jsonify, request, session
 from flask_cors import CORS
 from context import Context
-from apps import RootApp, MessageApp
+from apps import RootApp, MessageApp, MusicApp
 import os
 
 app = Flask(__name__)
@@ -10,7 +10,8 @@ CORS(app, supports_credentials=True)  # Enable CORS for all routes with credenti
 
 apps = {
     "root": RootApp(),
-    "message": MessageApp()
+    "message": MessageApp(),
+    "music": MusicApp()
 }
 
 @app.route('/apps', methods=['GET'])

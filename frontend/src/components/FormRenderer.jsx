@@ -23,7 +23,15 @@ function FormRenderer({ data, onAction, loading }) {
   };
 
   const handleButtonClick = (button) => {
-    onAction(button.action, button.method, fieldValues);
+    // Create a copy of field values
+    const requestData = { ...fieldValues };
+    
+    // Add button's parameter and value if they exist
+    if (button.parameter) {
+      requestData[button.parameter] = button.value;
+    }
+    
+    onAction(button.action, button.method, requestData);
   };
 
   const renderField = (field) => {
