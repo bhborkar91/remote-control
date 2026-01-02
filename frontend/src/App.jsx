@@ -97,6 +97,7 @@ function App() {
       
       const data = await response.json();
       setFormData(data);
+      setCurrentApp(action); // Update current app when action succeeds
     } catch (err) {
       setError(err.message);
       setLoading(false);

@@ -170,9 +170,9 @@ class MusicApp:
                     return Data(status_text, refresh=False)
                 except Exception as e:
                     print(f"Error getting player status: {e}")
-                    return Data("Player not running", refresh=True)
+                    return Data("Player not running", refresh=False)
             else:
-                return Data("No music player in session", refresh=True)
+                return Data("No music player in session", refresh=False)
         return None
 
     def _search_music(self, search_term: str):
