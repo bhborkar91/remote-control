@@ -33,6 +33,19 @@ def _save_session_storage():
 # Load storage on module import
 _load_session_storage()
 
+def has_session(session_id: str) -> bool:
+    """Check if a session exists in storage."""
+    return session_id in _server_session_storage
+
+def get_session_data(session_id: str) -> Dict:
+    """Get session data for a given session ID."""
+    return _server_session_storage.get(session_id, {})
+
+def initialize_session(session_id: str):
+    """Initialize a new session if it doesn't exist."""
+    if session_id not in _server_session_storage:
+        _server_session_storage[session_id] = {}
+
 def _is_serializable(obj: Any) -> bool:
     """Check if an object is JSON serializable."""
     # Check for objects with __getstate__ method (custom serialization)

@@ -1,7 +1,7 @@
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from flask_socketio import SocketIO
-from helpers.context import Context, _server_session_storage
+from helpers.context import Context, initialize_session
 from apps import RootApp, MessageApp, MusicApp
 from fields import FieldGroup, Button
 from websocket_handlers import init_socketio_handlers
@@ -73,8 +73,7 @@ def auth():
     session_id = username
     
     # Initialize session storage
-    if session_id not in _server_session_storage:
-        _server_session_storage[session_id] = {}
+    initialize_session(session_id)
     
     # Create JWT token
     token = jwt.encode({

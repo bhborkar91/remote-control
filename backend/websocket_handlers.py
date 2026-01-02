@@ -1,6 +1,6 @@
 from flask import request
 from flask_socketio import emit
-from helpers.context import Context, _server_session_storage
+from helpers.context import Context, has_session, get_session_data
 import time
 import jwt
 
@@ -66,11 +66,11 @@ def init_socketio_handlers(socketio, apps, jwt_secret):
             try:
                 while True:
                     # Get session data
-                    if session_id not in _server_session_storage:
+                    if not has_session(session_id):
                         emit('error', {'message': 'Session not found'})
                         break
                     
-                    session_data = _server_session_storage[session_id]
+                    session_data = get_session_data(session_id)
                     context = Context({'_session_id': session_id})
                     context.session = session_data
                     
