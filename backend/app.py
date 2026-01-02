@@ -155,12 +155,21 @@ def get_app_data(appname, key):
     context = Context(get_session_dict())
     try:
         result = app_instance.data(context, key)
-        return jsonify({
+        response_data = {
             "appname": appname,
             "key": key,
-            "result": result,
             "timestamp": time.time()
-        })
+        }
+        
+        # Check if result is a Data object with refresh attribute
+        if hasattr(result, 'content'):
+            response_data["result"] = result.content
+            response_data["refresh"] = getattr(result, 'refresh', False)
+        else:
+            response_data["result"] = result
+            response_data["refresh"] = False
+        
+        return jsonify(response_data)
     except Exception as e:
         print(f"Error calling {appname}.data({key}): {e}")
         import traceback

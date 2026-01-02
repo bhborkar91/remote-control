@@ -3,6 +3,7 @@ from pathlib import Path
 from helpers.context import Context
 from fields import StringField, Button, FieldGroup, ReadOnlyField, ReadOnlyUpdateField
 from adapters.music_player import MusicPlayer
+from backend.fields.data_response import Data
 
 class MusicApp:
     def __init__(self, music_dir: Path = None):
@@ -158,9 +159,12 @@ class MusicApp:
             player = context.get_session("music_player")
             if player:
                 status_text = self._format_status(player)
-                return status_text if status_text else "Player not running"
+                if status_text:
+                    return Data(status_text, refresh=False)
+                else:
+                    return Data("Player not running", refresh=True)
             else:
-                return "No player"
+                return Data("No music player in session", refresh=True)
         return None
 
     def _search_music(self, search_term: str):

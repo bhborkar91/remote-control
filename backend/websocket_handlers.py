@@ -77,12 +77,21 @@ def init_socketio_handlers(socketio, apps, jwt_secret):
                     # Call the data method
                     try:
                         result = app_instance.data(context, key)
-                        emit('data', {
+                        response_data = {
                             'appname': appname,
                             'key': key,
-                            'result': result,
                             'timestamp': time.time()
-                        })
+                        }
+                        
+                        # Check if result is a Data object with refresh attribute
+                        if hasattr(result, 'content'):
+                            response_data['result'] = result.content
+                            response_data['refresh'] = getattr(result, 'refresh', False)
+                        else:
+                            response_data['result'] = result
+                            response_data['refresh'] = False
+                        
+                        emit('data', response_data)
                     except Exception as e:
                         emit('error', {'message': f'Error calling data method: {str(e)}'})
                         print(f"Error calling {appname}.data({key}): {e}")
