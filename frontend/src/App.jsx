@@ -105,23 +105,31 @@ function App() {
   }
 
   if (loading && !formData) {
-    return <div className="container"><div className="loading">Loading...</div></div>;
+    return (
+      <div className="container">
+        <div className="app-content">
+          <div className="loading">Loading...</div>
+        </div>
+      </div>
+    );
   }
 
   return (
     <div className="container">
-      <div className="header">
-        <h1>Remote Control</h1>
-        <button className="logout-button" onClick={handleLogout}>Logout</button>
+      <div className="app-content">
+        <div className="header">
+          <h1>Remote Control</h1>
+          <button className="logout-button" onClick={handleLogout}>Logout</button>
+        </div>
+        {error && <div className="error">Error: {error}</div>}
+        {formData && (
+          <FormRenderer 
+            data={formData} 
+            onAction={handleAction}
+            loading={loading}
+          />
+        )}
       </div>
-      {error && <div className="error">Error: {error}</div>}
-      {formData && (
-        <FormRenderer 
-          data={formData} 
-          onAction={handleAction}
-          loading={loading}
-        />
-      )}
     </div>
   );
 }

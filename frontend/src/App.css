@@ -1,7 +1,18 @@
 .container {
-  max-width: 800px;
+  max-width: 900px;
   margin: 0 auto;
   padding: 2rem;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-content {
+  background: white;
+  padding: 2rem;
+  border-radius: 8px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  flex: 1;
 }
 
 .header {
@@ -9,13 +20,14 @@
   justify-content: space-between;
   align-items: center;
   margin-bottom: 2rem;
+  padding-bottom: 1rem;
+  border-bottom: 2px solid #f0f0f0;
 }
 
 h1 {
-  text-align: center;
   color: #333;
   margin: 0;
-  font-size: 2.5rem;
+  font-size: 2rem;
   flex: 1;
 }
 
@@ -24,16 +36,16 @@ h1 {
   color: white;
   border: none;
   padding: 0.6rem 1.2rem;
-  border-radius: 6px;
+  border-radius: 4px;
   cursor: pointer;
   font-size: 0.9rem;
   font-weight: 500;
-  transition: transform 0.2s, box-shadow 0.2s;
+  transition: background 0.2s, transform 0.2s;
 }
 
 .logout-button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+  background: linear-gradient(135deg, #5568d3 0%, #653a8a 100%);
+  transform: translateY(-1px);
 }
 
 .logout-button:active {
@@ -48,10 +60,10 @@ h1 {
 }
 
 .error {
-  background-color: #ffebee;
-  color: #c62828;
+  background: #fee;
+  color: #c33;
   padding: 1rem;
-  border-radius: 6px;
-  border: 1px solid #ef5350;
+  border-radius: 4px;
+  border: 1px solid #fcc;
   margin-bottom: 1rem;
 }
