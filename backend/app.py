@@ -1,7 +1,7 @@
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from flask_socketio import SocketIO
-from context import Context, _server_session_storage
+from helpers.context import Context, _server_session_storage
 from apps import RootApp, MessageApp, MusicApp
 from fields import FieldGroup, Button
 from websocket_handlers import init_socketio_handlers

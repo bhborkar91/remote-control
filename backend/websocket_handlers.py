@@ -1,6 +1,6 @@
 from flask import request
 from flask_socketio import emit
-from context import Context, _server_session_storage
+from helpers.context import Context, _server_session_storage
 import time
 import jwt
 

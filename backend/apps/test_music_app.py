@@ -5,7 +5,7 @@ import tempfile
 import os
 
 from .music_app import MusicApp
-from context import Context
+from helpers.context import Context
 
 
 class TestMusicApp:

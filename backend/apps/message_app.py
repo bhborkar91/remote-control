@@ -1,4 +1,4 @@
-from context import Context
+from helpers.context import Context
 from fields import ReadOnlyField, StringField, Button, FieldGroup
 
 class MessageApp:

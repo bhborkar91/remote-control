@@ -1,9 +1,8 @@
 import os
 from pathlib import Path
-from context import Context
+from helpers.context import Context
 from fields import StringField, Button, FieldGroup, ReadOnlyField, ReadOnlyUpdateField
-from file_opener import open_file
-from music_player import MusicPlayer
+from adapters.music_player import MusicPlayer
 
 class MusicApp:
     def __init__(self, music_dir: Path = None):

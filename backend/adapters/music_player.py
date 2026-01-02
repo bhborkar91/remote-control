@@ -3,7 +3,7 @@ import socket
 import json
 import time
 from typing import Optional, Dict, Any
-from serializable import serializable
+from helpers.serializable import serializable
 
 
 @serializable(['pid', 'socket_path', 'current_file'])
