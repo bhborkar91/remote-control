@@ -9,7 +9,8 @@ import sys
 from pathlib import Path
 from pprint import pprint
 
-SESSION_STORAGE_PATH = Path(__file__).parent / '.session_storage.pkl'
+# Session storage path - now in helpers directory
+SESSION_STORAGE_PATH = Path(__file__).parent.parent / 'helpers' / '.session_storage.pkl'
 
 def load_sessions():
     """Load all sessions from disk."""
