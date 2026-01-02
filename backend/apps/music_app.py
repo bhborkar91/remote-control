@@ -9,8 +9,8 @@ class MusicApp:
     def __init__(self, music_dir: Path = None):
         self.music_dir = music_dir if music_dir is not None else Path.home() / "Music"
     
-    def _format_status(self, player: MusicPlayer) -> str:
-        """Format player status for display."""
+    def _format_status(self, player: MusicPlayer):
+        """Format player status for display. Returns None if player is not running."""
         try:
             status = player.status()
             filename = status.get('filename', player.current_file or 'Unknown')
@@ -31,19 +31,35 @@ class MusicApp:
             
             return f"{filename} - {state} - {time_str}"
         except Exception as e:
-            # If status query fails, just show the filename
+            # If status query fails, player is not running
             print(f"Error getting player status: {e}")
-            return player.current_file or 'Unknown'
+            return None
+    
+    def _get_player_status_fields(self, player: MusicPlayer):
+        """Get fields for displaying player status. Returns list of fields."""
+        if not player or not player.current_file:
+            return []
+        
+        status_text = self._format_status(player)
+        if status_text:
+            # Player is running
+            return [
+                ReadOnlyField("Now Playing", status_text),
+                Button("Toggle Pause", "music", "post", "action", "toggle_pause")
+            ]
+        else:
+            # Player is not running, show restart button
+            return [
+                ReadOnlyField("Now Playing", f"{player.current_file} - Player not running"),
+                Button("Restart Player", "music", "post", "action", "restart_player")
+            ]
     
     def get(self, context: Context):
         fields = []
         
         # Get player from session
         player = context.get_session("music_player")
-        if player and player.current_file:
-            status_text = self._format_status(player)
-            fields.append(ReadOnlyField("Now Playing", status_text))
-            fields.append(Button("Toggle Pause", "music", "post", "action", "toggle_pause"))
+        fields.extend(self._get_player_status_fields(player))
         
         fields.extend([
             StringField("search", ""),
@@ -72,6 +88,17 @@ class MusicApp:
                 import traceback
                 traceback.print_exc()
         
+        # Handle restart player action
+        if action == "restart_player":
+            try:
+                if player.current_file:
+                    print(f"Restarting player with: {player.current_file}")
+                    player.play(player.current_file)
+            except Exception as e:
+                print(f"Error restarting player: {e}")
+                import traceback
+                traceback.print_exc()
+        
         # If a song is selected, validate and play it
         if selected:
             # Construct full path from relative path
@@ -95,13 +122,7 @@ class MusicApp:
                 traceback.print_exc()
             
             fields = []
-            
-            # Add currently playing file
-            if player.current_file:
-                status_text = self._format_status(player)
-                fields.append(ReadOnlyField("Now Playing", status_text))
-                fields.append(Button("Toggle Pause", "music", "post", "action", "toggle_pause"))
-            
+            fields.extend(self._get_player_status_fields(player))
             fields.extend([
                 StringField("search", ""),
                 Button("Search", "music", "post")
@@ -114,13 +135,7 @@ class MusicApp:
         
         # Create field list with search field and button
         fields = []
-        
-        # Add currently playing file if present
-        if player.current_file:
-            status_text = self._format_status(player)
-            fields.append(ReadOnlyField("Now Playing", status_text))
-            fields.append(Button("Toggle Pause", "music", "post", "action", "toggle_pause"))
-        
+        fields.extend(self._get_player_status_fields(player))
         fields.extend([
             StringField("search", search_term),
             Button("Search", "music", "post")

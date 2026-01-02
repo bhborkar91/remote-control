@@ -3,8 +3,10 @@ import socket
 import json
 import time
 from typing import Optional, Dict, Any
+from serializable import serializable
 
 
+@serializable(['pid', 'socket_path', 'current_file'])
 class MusicPlayer:
     """Utility class to manage Celluloid music player instance."""
     
@@ -13,33 +15,6 @@ class MusicPlayer:
         self.process: Optional[subprocess.Popen] = None
         self.socket_path = "/tmp/mpvsocket"
         self.current_file: Optional[str] = None
-    
-    def __getstate__(self) -> Dict[str, Any]:
-        """Get state for pickling/JSON serialization."""
-        # Don't serialize the subprocess.Popen object
-        return {
-            'pid': self.pid,
-            'socket_path': self.socket_path,
-            'current_file': self.current_file
-        }
-    
-    def __setstate__(self, state: Dict[str, Any]) -> None:
-        """Restore state from pickling/JSON deserialization."""
-        self.pid = state.get('pid')
-        self.socket_path = state.get('socket_path', '/tmp/mpvsocket')
-        self.current_file = state.get('current_file')
-        self.process = None  # Process handle cannot be serialized, will reconnect if needed
-    
-    def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary for JSON serialization."""
-        return self.__getstate__()
-    
-    @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> 'MusicPlayer':
-        """Create MusicPlayer instance from dictionary."""
-        player = cls()
-        player.__setstate__(data)
-        return player
     
     def start_player(self) -> int:
         """
@@ -246,20 +221,20 @@ class MusicPlayer:
         status_info = {}
         
         try:
-            # Get pause status
-            paused = self._send_query(["get_property", "pause"])
+            # Get pause status (disable retry to avoid starting player)
+            paused = self._send_query(["get_property", "pause"], retry=False)
             status_info['paused'] = paused if paused is not None else False
             
             # Get time position
-            time_pos = self._send_query(["get_property", "time-pos"])
+            time_pos = self._send_query(["get_property", "time-pos"], retry=False)
             status_info['time_pos'] = time_pos if time_pos is not None else 0
             
             # Get duration
-            duration = self._send_query(["get_property", "duration"])
+            duration = self._send_query(["get_property", "duration"], retry=False)
             status_info['duration'] = duration if duration is not None else 0
             
             # Get filename
-            filename = self._send_query(["get_property", "filename"])
+            filename = self._send_query(["get_property", "filename"], retry=False)
             status_info['filename'] = filename if filename is not None else self.current_file
             
         except Exception as e:

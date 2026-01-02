@@ -5,12 +5,31 @@ function FormRenderer({ data, onAction, loading }) {
   const [fieldValues, setFieldValues] = useState({});
 
   useEffect(() => {
-    // Initialize field values from data
-    if (data && data.fields) {
-      const initialValues = {};
-      data.fields.forEach(field => {
-        initialValues[field.name] = field.value || '';
+    // Recursively extract field values from nested structures
+    const extractFieldValues = (fields) => {
+      const values = {};
+      if (!fields) return values;
+      
+      fields.forEach(field => {
+        if (field.type === 'group' && field.fields) {
+          // Recursively process nested field groups
+          Object.assign(values, extractFieldValues(field.fields));
+        } else if (field.value !== undefined) {
+          values[field.name] = field.value;
+        }
       });
+      
+      return values;
+    };
+
+    // Initialize field values from data
+    if (data) {
+      let initialValues = {};
+      if (data.type === 'group' && data.fields) {
+        initialValues = extractFieldValues(data.fields);
+      } else if (data.value !== undefined) {
+        initialValues[data.name] = data.value;
+      }
       setFieldValues(initialValues);
     }
   }, [data]);

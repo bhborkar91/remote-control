@@ -2,6 +2,7 @@ from flask import Flask, jsonify, request, session
 from flask_cors import CORS
 from context import Context
 from apps import RootApp, MessageApp, MusicApp
+from fields import FieldGroup, Button
 import os
 
 app = Flask(__name__)
@@ -30,7 +31,15 @@ def get_app(appname):
     context = Context(session)
     result = app_instance.get(context)
     context.save()
-    return jsonify(result.describe())
+    
+    # Create common controls fieldgroup with refresh button
+    common_controls = FieldGroup("Controls", [
+        Button("Refresh", appname, "get")
+    ])
+    
+    # Wrap result in parent FieldGroup with common controls prepended
+    parent = FieldGroup("App", [common_controls, result])
+    return jsonify(parent.describe())
 
 @app.route('/apps/<appname>', methods=['POST'])
 def post_app(appname):
@@ -47,7 +56,15 @@ def post_app(appname):
     context = Context(session, data)
     result = app_instance.post(context)
     context.save()
-    return jsonify(result.describe())
+    
+    # Create common controls fieldgroup with refresh button
+    common_controls = FieldGroup("Controls", [
+        Button("Refresh", appname, "get")
+    ])
+    
+    # Wrap result in parent FieldGroup with common controls prepended
+    parent = FieldGroup("App", [common_controls, result])
+    return jsonify(parent.describe())
 
 if __name__ == '__main__':
     app.run(debug=True)
