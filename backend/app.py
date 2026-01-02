@@ -33,6 +33,13 @@ def get_apps():
     app_list = list(apps.keys())
     return jsonify({"apps": app_list})
 
+@app.route('/session', methods=['GET'])
+def get_session_info():
+    """Get session ID for WebSocket connections"""
+    context = Context(get_session_dict())
+    context.save()
+    return jsonify({"session_id": context._session_id})
+
 @app.route('/apps/<appname>', methods=['GET'])
 def get_app(appname):
     """Call the get method on the specified app"""

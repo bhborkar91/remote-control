@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import './FormRenderer.css';
 import StringFieldComponent from './StringFieldComponent';
 import ReadOnlyFieldComponent from './ReadOnlyFieldComponent';
@@ -40,14 +40,14 @@ function FormRenderer({ data, onAction, loading }) {
     }
   }, [data]);
 
-  const handleFieldChange = (name, value) => {
+  const handleFieldChange = useCallback((name, value) => {
     setFieldValues(prev => ({
       ...prev,
       [name]: value
     }));
-  };
+  }, []);
 
-  const handleButtonClick = (button) => {
+  const handleButtonClick = useCallback((button) => {
     // Create a copy of field values
     const requestData = { ...fieldValues };
     
@@ -57,7 +57,7 @@ function FormRenderer({ data, onAction, loading }) {
     }
     
     onAction(button.action, button.method, requestData);
-  };
+  }, [fieldValues, onAction]);
 
   const renderField = (field) => {
     switch (field.type) {

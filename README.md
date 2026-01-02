@@ -19,6 +19,7 @@ remote-control/
 │   │   ├── option.py            # Option class for dropdowns
 │   │   ├── string_field.py      # StringField class
 │   │   ├── readonly_field.py    # ReadOnlyField class
+│   │   ├── readonly_update_field.py # ReadOnlyUpdateField with WebSocket support
 │   │   ├── dropdown_field.py    # DropdownField class
 │   │   ├── button.py            # Button class
 │   │   └── field_group.py       # FieldGroup class
@@ -34,8 +35,14 @@ remote-control/
 ├── frontend/
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── FormRenderer.jsx # Dynamic form renderer
-│   │   │   └── FormRenderer.css # Form styles
+│   │   │   ├── FormRenderer.jsx        # Dynamic form renderer
+│   │   │   ├── FormRenderer.css        # Form styles
+│   │   │   ├── StringFieldComponent.jsx
+│   │   │   ├── ReadOnlyFieldComponent.jsx
+│   │   │   ├── ReadOnlyUpdateFieldComponent.jsx  # WebSocket-enabled auto-updating field
+│   │   │   ├── DropdownFieldComponent.jsx
+│   │   │   ├── ButtonComponent.jsx
+│   │   │   └── FieldGroupComponent.jsx
 │   │   ├── App.jsx              # Main app component
 │   │   ├── App.css              # App styles
 │   │   ├── index.css            # Global styles
@@ -49,14 +56,18 @@ remote-control/
 ## Features
 
 - **Dynamic App System**: Define apps with typed fields
-- **Field Types**: StringField, ReadOnlyField, DropdownField, Button, FieldGroup
+- **Field Types**: StringField, ReadOnlyField, ReadOnlyUpdateField, DropdownField, Button, FieldGroup
+- **Real-time Updates**: WebSocket-based auto-updating fields with server-side polling
 - **Session Management**: Server-side session storage with pickle persistence
 - **Session Persistence**: Sessions retained across server restarts
 - **REST API**: GET/POST endpoints for app interaction
+- **WebSocket API**: Real-time data streaming for live updates
+- **Data Polling**: Server-side polling with WebSocket push to clients
 - **React Frontend**: Dynamic form rendering with nested field group support
+- **Component Architecture**: Modular field components for easy customization
 - **Music Search**: Search and play MP3 files from $HOME/Music
 - **Music Player Control**: Play, pause, and monitor MPV player via IPC socket
-- **Player Status Display**: Real-time playback status with time position
+- **Player Status Display**: Real-time playback status with time position via WebSocket
 - **Auto-restart**: Development server automatically restarts on crash
 - **Type-safe Apps**: Class-based app definitions
 - **Serialization Support**: Custom @serializable decorator for class persistence
@@ -92,6 +103,16 @@ The frontend will be available at `http://localhost:5173`
 - `GET /apps` - List all available apps
 - `GET /apps/:appname` - Get app interface (calls app's get method)
 - `POST /apps/:appname` - Submit data to app (calls app's post method)
+- `GET /apps/:appname/data/:key` - Get data from app's data method (one-time fetch)
+- `GET /session` - Get current session ID for WebSocket connections
+- `WebSocket /socket.io` - WebSocket endpoint for real-time data streaming
+
+### WebSocket Protocol
+
+1. Connect to `ws://localhost:5000/socket.io`
+2. Send `session_id <id>` message with your session ID
+3. Send `data <appname> <key>` message to start polling
+4. Receive `data` events with updated values every second
 
 ## Creating New Apps
 
@@ -145,6 +166,17 @@ apps = {
   ReadOnlyField(name="output", value="text")
   ```
 
+- **ReadOnlyUpdateField**: Auto-updating read-only field (WebSocket-enabled)
+  ```python
+  ReadOnlyUpdateField(
+      name="status",
+      value="initial value",
+      appname="music",      # App to poll data from
+      data_key="status"     # Key for data method
+  )
+  ```
+  The field automatically updates via WebSocket by calling `app.data(context, data_key)` every second.
+
 - **DropdownField**: Dropdown selection
   ```python
   DropdownField(
@@ -192,10 +224,12 @@ Demonstrates:
 - Button parameters for file selection
 - MusicPlayer integration with Celluloid/MPV
 - Player control (play, pause, restart)
-- Real-time status display with playback position
+- Real-time status display with playback position via WebSocket
+- ReadOnlyUpdateField for auto-updating status
 - Session persistence of player state
 - Connection error handling with auto-retry
 - Security validation (path traversal protection)
+- Data method implementation for WebSocket polling
 
 ## Music Player
 
@@ -293,6 +327,14 @@ def post(self, context: Context):
     
     # Save session (automatically persisted to disk)
     context.save()
+
+def data(self, context: Context, key: str):
+    """Data method for WebSocket polling"""
+    if key == "status":
+        # Return data that will be pushed to clients via WebSocket
+        player = context.get_session("music_player")
+        return player.get_status() if player else "No player"
+    return None
 ```
 
 ### Session Storage
@@ -301,6 +343,7 @@ def post(self, context: Context):
 - **UUID Session IDs**: Secure session identification
 - **Automatic Persistence**: Sessions saved after each API call
 - **Serialization Support**: Custom classes can be stored with `@serializable`
+- **WebSocket Support**: Session ID shared between REST and WebSocket connections
 ```
 
 ## Testing
