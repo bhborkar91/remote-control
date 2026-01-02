@@ -10,6 +10,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [authToken, setAuthToken] = useState(null);
+  const [currentApp, setCurrentApp] = useState('root');
 
   useEffect(() => {
     // Check if token exists in localStorage
@@ -37,6 +38,7 @@ function App() {
     try {
       setLoading(true);
       setError(null);
+      setCurrentApp(appName);
       const response = await fetch(`${API_BASE_URL}/apps/${appName}`, {
         headers: {
           'Authorization': `Bearer ${authToken || localStorage.getItem('auth_token')}`
@@ -59,7 +61,12 @@ function App() {
       setLoading(false);
     }
   };
-
+  const refreshCurrentApp = () => {
+    if (currentApp) {
+      console.log(`Refreshing current app: ${currentApp}`);
+      loadApp(currentApp);
+    }
+  };
   const handleAction = async (action, method, fieldValues) => {
     try {
       setLoading(true);
@@ -127,6 +134,7 @@ function App() {
             data={formData} 
             onAction={handleAction}
             loading={loading}
+            onRefresh={refreshCurrentApp}
           />
         )}
       </div>

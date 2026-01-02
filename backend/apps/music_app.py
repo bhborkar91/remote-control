@@ -3,52 +3,58 @@ from pathlib import Path
 from helpers.context import Context
 from fields import StringField, Button, FieldGroup, ReadOnlyField, ReadOnlyUpdateField
 from adapters.music_player import MusicPlayer
-from backend.fields.data_response import Data
+from fields.data_response import Data
 
 class MusicApp:
     def __init__(self, music_dir: Path = None):
         self.music_dir = music_dir if music_dir is not None else Path.home() / "Music"
     
-    def _format_status(self, player: MusicPlayer):
-        """Format player status for display. Returns None if player is not running."""
-        try:
-            status = player.status()
-            filename = status.get('filename', player.current_file or 'Unknown')
-            time_pos = status.get('time_pos', 0)
-            duration = status.get('duration', 0)
-            paused = status.get('paused', False)
+    def _format_status(self, status: dict, current_file: str = None):
+        """Format player status for display.
+        
+        Args:
+            status: Dictionary containing player status (from player.status())
+            current_file: Fallback filename if not in status
             
-            # Format time as mm:ss
-            def format_time(seconds):
-                if seconds is None or seconds == 0:
-                    return "--:--"
-                mins = int(seconds // 60)
-                secs = int(seconds % 60)
-                return f"{mins:02d}:{secs:02d}"
-            
-            state = "⏸️ Paused" if paused else "▶️ Playing"
-            time_str = f"{format_time(time_pos)} / {format_time(duration)}"
-            
-            return f"{filename} - {state} - {time_str}"
-        except Exception as e:
-            # If status query fails, player is not running
-            print(f"Error getting player status: {e}")
-            return None
+        Returns:
+            Formatted status string
+        """
+        filename = status.get('filename', current_file or 'Unknown')
+        time_pos = status.get('time_pos', 0)
+        duration = status.get('duration', 0)
+        paused = status.get('paused', False)
+        
+        # Format time as mm:ss
+        def format_time(seconds):
+            if seconds is None or seconds == 0:
+                return "--:--"
+            mins = int(seconds // 60)
+            secs = int(seconds % 60)
+            return f"{mins:02d}:{secs:02d}"
+        
+        state = "⏸️ Paused" if paused else "▶️ Playing"
+        time_str = f"{format_time(time_pos)} / {format_time(duration)}"
+        
+        return f"{filename} - {state} - {time_str}"
     
     def _get_player_status_fields(self, player: MusicPlayer):
         """Get fields for displaying player status. Returns list of fields."""
         if not player or not player.current_file:
             return []
         
-        status_text = self._format_status(player)
-        if status_text:
-            # Player is running
+        # Get status once
+        try:
+            status = player.status()
+            status_text = self._format_status(status, player.current_file)
+            is_paused = status.get('paused', False)
+            button_label = "Play" if is_paused else "Pause"
             return [
                 ReadOnlyUpdateField("Now Playing", status_text, "music", "status"),
-                Button("Toggle Pause", "music", "post", "action", "toggle_pause")
+                Button(button_label, "music", "post", "action", "toggle_pause")
             ]
-        else:
+        except Exception as e:
             # Player is not running, show restart button
+            print(f"Error getting player status: {e}")
             return [
                 ReadOnlyUpdateField("Now Playing", f"{player.current_file} - Player not running", "music", "status"),
                 Button("Restart Player", "music", "post", "action", "restart_player")
@@ -158,10 +164,12 @@ class MusicApp:
         if key == "status":
             player = context.get_session("music_player")
             if player:
-                status_text = self._format_status(player)
-                if status_text:
+                try:
+                    status = player.status()
+                    status_text = self._format_status(status, player.current_file)
                     return Data(status_text, refresh=False)
-                else:
+                except Exception as e:
+                    print(f"Error getting player status: {e}")
                     return Data("Player not running", refresh=True)
             else:
                 return Data("No music player in session", refresh=True)

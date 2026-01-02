@@ -4,7 +4,7 @@ import './FormRenderer.css';
 
 const API_BASE_URL = 'http://localhost:5000';
 
-function ReadOnlyUpdateFieldComponent({ field, value, onValueUpdate }) {
+function ReadOnlyUpdateFieldComponent({ field, value, onValueUpdate, onRefresh }) {
   const socketRef = useRef(null);
 
   useEffect(() => {
@@ -49,6 +49,11 @@ function ReadOnlyUpdateFieldComponent({ field, value, onValueUpdate }) {
         socket.on('data', (data) => {
           if (data.appname === field.appname && data.key === field.data_key) {
             onValueUpdate(field.name, data.result || '');
+            // Check if refresh flag is set to true
+            if (data.refresh === true && onRefresh) {
+              console.log(`Refresh flag received for ${field.name}, triggering app refresh`);
+              onRefresh();
+            }
           }
         });
 

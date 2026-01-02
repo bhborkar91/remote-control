@@ -7,7 +7,7 @@ import DropdownFieldComponent from './DropdownFieldComponent';
 import ButtonComponent from './ButtonComponent';
 import FieldGroupComponent from './FieldGroupComponent';
 
-function FormRenderer({ data, onAction, loading }) {
+function FormRenderer({ data, onAction, loading, onRefresh }) {
   const [fieldValues, setFieldValues] = useState({});
 
   useEffect(() => {
@@ -88,6 +88,7 @@ function FormRenderer({ data, onAction, loading }) {
             field={field}
             value={fieldValues[field.name]}
             onValueUpdate={handleFieldChange}
+            onRefresh={onRefresh}
           />
         );
 
