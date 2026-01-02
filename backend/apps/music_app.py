@@ -9,13 +9,40 @@ class MusicApp:
     def __init__(self, music_dir: Path = None):
         self.music_dir = music_dir if music_dir is not None else Path.home() / "Music"
     
+    def _format_status(self, player: MusicPlayer) -> str:
+        """Format player status for display."""
+        try:
+            status = player.status()
+            filename = status.get('filename', player.current_file or 'Unknown')
+            time_pos = status.get('time_pos', 0)
+            duration = status.get('duration', 0)
+            paused = status.get('paused', False)
+            
+            # Format time as mm:ss
+            def format_time(seconds):
+                if seconds is None or seconds == 0:
+                    return "--:--"
+                mins = int(seconds // 60)
+                secs = int(seconds % 60)
+                return f"{mins:02d}:{secs:02d}"
+            
+            state = "⏸️ Paused" if paused else "▶️ Playing"
+            time_str = f"{format_time(time_pos)} / {format_time(duration)}"
+            
+            return f"{filename} - {state} - {time_str}"
+        except Exception as e:
+            # If status query fails, just show the filename
+            print(f"Error getting player status: {e}")
+            return player.current_file or 'Unknown'
+    
     def get(self, context: Context):
         fields = []
         
         # Get player from session
         player = context.get_session("music_player")
         if player and player.current_file:
-            fields.append(ReadOnlyField("Now Playing", player.current_file))
+            status_text = self._format_status(player)
+            fields.append(ReadOnlyField("Now Playing", status_text))
             fields.append(Button("Toggle Pause", "music", "post", "action", "toggle_pause"))
         
         fields.extend([
@@ -42,6 +69,8 @@ class MusicApp:
                 player.toggle_pause()
             except Exception as e:
                 print(f"Error toggling pause: {e}")
+                import traceback
+                traceback.print_exc()
         
         # If a song is selected, validate and play it
         if selected:
@@ -62,12 +91,15 @@ class MusicApp:
                     print(f"Invalid file path: {selected}")
             except Exception as e:
                 print(f"Error playing file: {e}")
+                import traceback
+                traceback.print_exc()
             
             fields = []
             
             # Add currently playing file
             if player.current_file:
-                fields.append(ReadOnlyField("Now Playing", player.current_file))
+                status_text = self._format_status(player)
+                fields.append(ReadOnlyField("Now Playing", status_text))
                 fields.append(Button("Toggle Pause", "music", "post", "action", "toggle_pause"))
             
             fields.extend([
@@ -85,7 +117,8 @@ class MusicApp:
         
         # Add currently playing file if present
         if player.current_file:
-            fields.append(ReadOnlyField("Now Playing", player.current_file))
+            status_text = self._format_status(player)
+            fields.append(ReadOnlyField("Now Playing", status_text))
             fields.append(Button("Toggle Pause", "music", "post", "action", "toggle_pause"))
         
         fields.extend([

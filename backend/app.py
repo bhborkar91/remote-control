@@ -29,6 +29,7 @@ def get_app(appname):
     app_instance = apps[appname]
     context = Context(session)
     result = app_instance.get(context)
+    context.save()
     return jsonify(result.describe())
 
 @app.route('/apps/<appname>', methods=['POST'])
@@ -45,6 +46,7 @@ def post_app(appname):
     
     context = Context(session, data)
     result = app_instance.post(context)
+    context.save()
     return jsonify(result.describe())
 
 if __name__ == '__main__':

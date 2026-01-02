@@ -1,7 +1,49 @@
 from typing import Dict, Any
+import json
+import os
+import pickle
+from pathlib import Path
+
+# Path for persistent session storage
+_SESSION_STORAGE_PATH = Path(__file__).parent / '.session_storage.pkl'
 
 # Server-side storage for non-serializable session data
 _server_session_storage = {}
+
+def _load_session_storage():
+    """Load session storage from disk."""
+    global _server_session_storage
+    if _SESSION_STORAGE_PATH.exists():
+        try:
+            with open(_SESSION_STORAGE_PATH, 'rb') as f:
+                _server_session_storage = pickle.load(f)
+                print(f"Loaded session storage with {len(_server_session_storage)} sessions")
+        except Exception as e:
+            print(f"Failed to load session storage: {e}")
+            _server_session_storage = {}
+
+def _save_session_storage():
+    """Save session storage to disk."""
+    try:
+        with open(_SESSION_STORAGE_PATH, 'wb') as f:
+            pickle.dump(_server_session_storage, f)
+    except Exception as e:
+        print(f"Failed to save session storage: {e}")
+
+# Load storage on module import
+_load_session_storage()
+
+def _is_serializable(obj: Any) -> bool:
+    """Check if an object is JSON serializable."""
+    # Check for objects with __getstate__ method (custom serialization)
+    if hasattr(obj, '__getstate__'):
+        return True
+    
+    try:
+        json.dumps(obj)
+        return True
+    except (TypeError, ValueError):
+        return False
 
 class Context:
     def __init__(self, session: Dict, request_data: Dict = None):
@@ -24,8 +66,27 @@ class Context:
         return _server_session_storage[self._session_id].get(key, default)
     
     def set_session(self, key: str, value: Any):
-        """Store a value in the session (server-side storage)"""
+        """
+        Store a value in the session (server-side storage).
+        
+        Args:
+            key: The session key
+            value: The value to store (must be JSON serializable)
+            
+        Raises:
+            TypeError: If the value is not JSON serializable
+        """
+        if not _is_serializable(value):
+            raise TypeError(
+                f"Cannot store non-serializable object of type {type(value).__name__} in session. "
+                f"Object must be JSON serializable or implement __getstate__ method."
+            )
         _server_session_storage[self._session_id][key] = value
+    
+    def save(self):
+        """Save the current session state to disk."""
+        self.session.modified = True  # Mark Flask session as modified
+        _save_session_storage()  # Persist server-side storage to disk
     
     def get_data(self, key: str, default=None):
         """Get a value from the request body"""
