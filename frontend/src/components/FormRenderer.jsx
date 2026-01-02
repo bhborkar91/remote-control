@@ -1,7 +1,11 @@
 import { useState, useEffect } from 'react';
 import './FormRenderer.css';
-
-const API_BASE_URL = 'http://localhost:5000';
+import StringFieldComponent from './StringFieldComponent';
+import ReadOnlyFieldComponent from './ReadOnlyFieldComponent';
+import ReadOnlyUpdateFieldComponent from './ReadOnlyUpdateFieldComponent';
+import DropdownFieldComponent from './DropdownFieldComponent';
+import ButtonComponent from './ButtonComponent';
+import FieldGroupComponent from './FieldGroupComponent';
 
 function FormRenderer({ data, onAction, loading }) {
   const [fieldValues, setFieldValues] = useState({});
@@ -36,61 +40,6 @@ function FormRenderer({ data, onAction, loading }) {
     }
   }, [data]);
 
-  // Set up polling for readonly_update fields
-  useEffect(() => {
-    const extractReadonlyUpdateFields = (fields) => {
-      const updateFields = [];
-      if (!fields) return updateFields;
-      
-      fields.forEach(field => {
-        if (field.type === 'group' && field.fields) {
-          updateFields.push(...extractReadonlyUpdateFields(field.fields));
-        } else if (field.type === 'readonly_update') {
-          updateFields.push(field);
-        }
-      });
-      
-      return updateFields;
-    };
-
-    const updateFields = data ? extractReadonlyUpdateFields(
-      data.type === 'group' ? data.fields : [data]
-    ) : [];
-
-    if (updateFields.length === 0) return;
-
-    // Set up polling for each readonly_update field
-    const intervals = updateFields.map(field => {
-      const pollData = async () => {
-        try {
-          const response = await fetch(
-            `${API_BASE_URL}/apps/${field.appname}/data/${field.data_key}`,
-            { credentials: 'include' }
-          );
-          
-          if (response.ok) {
-            const data = await response.json();
-            setFieldValues(prev => ({
-              ...prev,
-              [field.name]: data.result || ''
-            }));
-          }
-        } catch (err) {
-          console.error(`Error polling ${field.appname}/${field.data_key}:`, err);
-        }
-      };
-
-      // Poll immediately, then every 5 seconds
-      pollData();
-      return setInterval(pollData, 5000);
-    });
-
-    // Cleanup intervals on unmount or when data changes
-    return () => {
-      intervals.forEach(interval => clearInterval(interval));
-    };
-  }, [data]);
-
   const handleFieldChange = (name, value) => {
     setFieldValues(prev => ({
       ...prev,
@@ -114,79 +63,62 @@ function FormRenderer({ data, onAction, loading }) {
     switch (field.type) {
       case 'string':
         return (
-          <div key={field.name} className="field">
-            <label>{field.name}</label>
-            <input
-              type="text"
-              value={fieldValues[field.name] || ''}
-              onChange={(e) => handleFieldChange(field.name, e.target.value)}
-              disabled={loading}
-            />
-          </div>
+          <StringFieldComponent
+            key={field.name}
+            field={field}
+            value={fieldValues[field.name]}
+            onChange={handleFieldChange}
+            disabled={loading}
+          />
         );
 
       case 'readonly':
         return (
-          <div key={field.name} className="field">
-            <label>{field.name}</label>
-            <textarea
-              value={fieldValues[field.name] || ''}
-              readOnly
-              className="readonly"
-              rows="10"
-            />
-          </div>
+          <ReadOnlyFieldComponent
+            key={field.name}
+            field={field}
+            value={fieldValues[field.name]}
+          />
         );
 
       case 'readonly_update':
         return (
-          <div key={field.name} className="field">
-            <label>{field.name}</label>
-            <textarea
-              value={fieldValues[field.name] || ''}
-              readOnly
-              className="readonly"
-              rows="10"
-            />
-          </div>
+          <ReadOnlyUpdateFieldComponent
+            key={field.name}
+            field={field}
+            value={fieldValues[field.name]}
+            onValueUpdate={handleFieldChange}
+          />
         );
 
       case 'dropdown':
         return (
-          <div key={field.name} className="field">
-            <label>{field.name}</label>
-            <select
-              value={fieldValues[field.name] || ''}
-              onChange={(e) => handleFieldChange(field.name, e.target.value)}
-              disabled={loading}
-            >
-              {field.options && field.options.map(option => (
-                <option key={option.key} value={option.key}>
-                  {option.value}
-                </option>
-              ))}
-            </select>
-          </div>
+          <DropdownFieldComponent
+            key={field.name}
+            field={field}
+            value={fieldValues[field.name]}
+            onChange={handleFieldChange}
+            disabled={loading}
+          />
         );
 
       case 'button':
         return (
-          <button
+          <ButtonComponent
             key={field.name}
-            className="action-button"
-            onClick={() => handleButtonClick(field)}
+            field={field}
+            onClick={handleButtonClick}
             disabled={loading}
-          >
-            {field.name}
-          </button>
+          />
         );
 
       case 'group':
         return (
-          <div key={field.name} className="field-group">
-            <h2>{field.name}</h2>
-            {field.fields && field.fields.map(subField => renderField(subField))}
-          </div>
+          <FieldGroupComponent
+            key={field.name}
+            field={field}
+            renderField={renderField}
+          />
         );
 
       default:
