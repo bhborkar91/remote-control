@@ -1,3 +1,4 @@
+from typing import Dict, Any, Tuple
 import os
 from pathlib import Path
 from helpers.context import Context
@@ -37,6 +38,37 @@ class MusicApp:
         
         return f"{filename} - {state} - {time_str}"
     
+    def _get_player_state(self, is_running: bool, status: Dict[str, Any]) -> str:
+        """Get the current state of the player.
+        
+        Args:
+            is_running: Whether the player is running (from _get_player_status)
+            status: Status dict (from _get_player_status)
+        
+        Returns:
+            str: One of 'playing', 'paused', or 'not_running'
+        """
+        if not is_running:
+            return 'not_running'
+        
+        is_paused = status.get('paused', False)
+        return 'paused' if is_paused else 'playing'
+    
+    def _get_player_status(self, player: MusicPlayer) -> Tuple[bool, Dict[str, Any]]:
+        """Get the current status from the player.
+        
+        Returns:
+            Tuple (is_running: bool, status: dict)
+        """
+        if not player or not player.current_file:
+            return (False, {})
+        
+        try:
+            status = player.status()
+            return (True, status)
+        except Exception:
+            return (False, {})
+
     def _get_player_status_fields(self, player: MusicPlayer):
         """Get fields for displaying player status. Returns list of fields."""
         if not player or not player.current_file:
@@ -67,10 +99,24 @@ class MusicApp:
         player = context.get_session("music_player")
         fields.extend(self._get_player_status_fields(player))
         
+        # Get search term and results from session
+        search_term = context.get_session("music_search_term", "")
+        results = context.get_session("music_search_results", [])
+        
         fields.extend([
-            StringField("search", ""),
+            StringField("search", search_term),
             Button("Search", "music", "post")
         ])
+        
+        # Add results group if there are any results
+        if results:
+            result_buttons = [
+                Button(result['name'], "music", "post", "selected", result['path']) 
+                for result in results
+            ]
+            fields.append(
+                FieldGroup("Results", result_buttons)
+            )
         
         return FieldGroup("Music Search", fields)
     
@@ -93,6 +139,9 @@ class MusicApp:
                 print(f"Error toggling pause: {e}")
                 import traceback
                 traceback.print_exc()
+            # Clear search results when action is performed
+            context.set_session("music_search_results", [])
+            context.set_session("music_search_term", "")
         
         # Handle restart player action
         if action == "restart_player":
@@ -104,6 +153,9 @@ class MusicApp:
                 print(f"Error restarting player: {e}")
                 import traceback
                 traceback.print_exc()
+            # Clear search results when action is performed
+            context.set_session("music_search_results", [])
+            context.set_session("music_search_term", "")
         
         # If a song is selected, validate and play it
         if selected:
@@ -127,6 +179,10 @@ class MusicApp:
                 import traceback
                 traceback.print_exc()
             
+            # Clear search results when action is performed
+            context.set_session("music_search_results", [])
+            context.set_session("music_search_term", "")
+            
             fields = []
             fields.extend(self._get_player_status_fields(player))
             fields.extend([
@@ -138,6 +194,10 @@ class MusicApp:
         
         # Get search results
         results = self._search_music(search_term)
+        
+        # Save search results and search term to session
+        context.set_session("music_search_results", results)
+        context.set_session("music_search_term", search_term)
         
         # Create field list with search field and button
         fields = []
@@ -163,16 +223,29 @@ class MusicApp:
         """Return data for WebSocket polling"""
         if key == "status":
             player = context.get_session("music_player")
-            if player:
-                try:
-                    status = player.status()
-                    status_text = self._format_status(status, player.current_file)
-                    return Data(status_text, refresh=False)
-                except Exception as e:
-                    print(f"Error getting player status: {e}")
-                    return Data("Player not running", refresh=False)
+            
+            # Get player status once
+            is_running, status = self._get_player_status(player)
+            
+            # Get current state using the fetched status
+            current_state = self._get_player_state(is_running, status)
+            
+            # Get previous state from session
+            previous_state = context.get_session("music_player_state")
+            
+            # Check if state has changed
+            state_changed = previous_state is not None and previous_state != current_state
+            
+            # Update stored state
+            context.set_session("music_player_state", current_state)
+            
+            if player and is_running:
+                status_text = self._format_status(status, player.current_file)
+                return Data(status_text, refresh=state_changed)
+            elif player:
+                return Data("Player not running", refresh=state_changed)
             else:
-                return Data("No music player in session", refresh=False)
+                return Data("No music player in session", refresh=state_changed)
         return None
 
     def _search_music(self, search_term: str):
