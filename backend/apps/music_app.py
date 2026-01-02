@@ -152,7 +152,18 @@ class MusicApp:
             )
         
         return FieldGroup("Music Search", fields)
-    
+
+    def data(self, context: Context, key: str):
+        """Return data for WebSocket polling"""
+        if key == "status":
+            player = context.get_session("music_player")
+            if player:
+                status_text = self._format_status(player)
+                return status_text if status_text else "Player not running"
+            else:
+                return "No player"
+        return None
+
     def _search_music(self, search_term: str):
         """Search for MP3 files in $HOME/Music directory"""
         if not search_term:

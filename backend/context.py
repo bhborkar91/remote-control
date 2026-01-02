@@ -85,7 +85,6 @@ class Context:
     
     def save(self):
         """Save the current session state to disk."""
-        self.session.modified = True  # Mark Flask session as modified
         _save_session_storage()  # Persist server-side storage to disk
     
     def get_data(self, key: str, default=None):

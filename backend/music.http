@@ -1,0 +1,153 @@
+### Music App Tests
+
+### Get music app (initial state)
+GET http://localhost:5000/apps/music
+
+### Search for music files
+POST http://localhost:5000/apps/music
+Content-Type: application/json
+
+{
+  "search": "stillalive"
+}
+
+### Play a selected file (update with actual file path from search results)
+POST http://localhost:5000/apps/music
+Content-Type: application/json
+
+{
+  "selected": "stillalive.mp3"
+}
+
+### Toggle pause/play
+POST http://localhost:5000/apps/music
+Content-Type: application/json
+
+{
+  "action": "toggle_pause"
+}
+
+### Restart the player
+POST http://localhost:5000/apps/music
+Content-Type: application/json
+
+{
+  "action": "restart_player"
+}
+
+### Get player status via data endpoint
+GET http://localhost:5000/apps/music/data/status
+
+### ===== Tests with Custom Session ID =====
+
+@sessionId = custom-music-session-456
+
+### Get music app with custom session
+GET http://localhost:5000/apps/music
+X-Session-ID: {{sessionId}}
+
+### Search with custom session
+POST http://localhost:5000/apps/music
+Content-Type: application/json
+X-Session-ID: {{sessionId}}
+
+{
+  "search": "rock"
+}
+
+### Play file with custom session
+POST http://localhost:5000/apps/music
+Content-Type: application/json
+X-Session-ID: {{sessionId}}
+
+{
+  "selected": "favorite.mp3"
+}
+
+### Toggle pause with custom session
+POST http://localhost:5000/apps/music
+Content-Type: application/json
+X-Session-ID: {{sessionId}}
+
+{
+  "action": "toggle_pause"
+}
+
+### Get status with custom session
+GET http://localhost:5000/apps/music/data/status
+X-Session-ID: {{sessionId}}
+
+### Restart player with custom session
+POST http://localhost:5000/apps/music
+Content-Type: application/json
+X-Session-ID: {{sessionId}}
+
+{
+  "action": "restart_player"
+}
+
+### ===== Multiple Actions in Sequence =====
+
+### Search for songs
+POST http://localhost:5000/apps/music
+Content-Type: application/json
+
+{
+  "search": "favorite"
+}
+
+### Then play first result (use path from above)
+POST http://localhost:5000/apps/music
+Content-Type: application/json
+
+{
+  "selected": "result/from/search.mp3"
+}
+
+### Check status
+GET http://localhost:5000/apps/music/data/status
+
+### Pause playback
+POST http://localhost:5000/apps/music
+Content-Type: application/json
+
+{
+  "action": "toggle_pause"
+}
+
+### Resume playback
+POST http://localhost:5000/apps/music
+Content-Type: application/json
+
+{
+  "action": "toggle_pause"
+}
+
+### ===== Edge Cases =====
+
+### Search with empty string
+POST http://localhost:5000/apps/music
+Content-Type: application/json
+
+{
+  "search": ""
+}
+
+### Try to play invalid path (should be rejected)
+POST http://localhost:5000/apps/music
+Content-Type: application/json
+
+{
+  "selected": "../../../etc/passwd"
+}
+
+### Get status when player not running
+GET http://localhost:5000/apps/music/data/status
+
+### Restart when no file was ever played
+POST http://localhost:5000/apps/music
+Content-Type: application/json
+
+{
+  "action": "restart_player"
+}

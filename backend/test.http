@@ -35,3 +35,34 @@ Content-Type: application/json
 {
   "data": "test"
 }
+
+### Get music app
+GET http://localhost:5000/apps/music
+
+### Search for music
+POST http://localhost:5000/apps/music
+Content-Type: application/json
+
+{
+  "search": "test"
+}
+
+### Get music status data
+GET http://localhost:5000/apps/music/data/status
+
+### Test with custom session ID header
+GET http://localhost:5000/apps/music
+X-Session-ID: test-session-123
+
+### Get music status with custom session ID
+GET http://localhost:5000/apps/music/data/status
+X-Session-ID: test-session-123
+
+### Post to music app with custom session ID
+POST http://localhost:5000/apps/music
+Content-Type: application/json
+X-Session-ID: test-session-123
+
+{
+  "search": "song"
+}
