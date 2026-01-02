@@ -12,6 +12,7 @@ class MusicPlayer:
         self.pid: Optional[int] = None
         self.process: Optional[subprocess.Popen] = None
         self.socket_path = "/tmp/mpvsocket"
+        self.current_file: Optional[str] = None
     
     def start_player(self) -> int:
         """
@@ -64,6 +65,18 @@ class MusicPlayer:
                 self.start_player()
                 # Give the player a moment to start and create the socket
                 time.sleep(1)
+                
+                # If there's a current file, replay it first
+                if self.current_file:
+                    try:
+                        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                        sock.connect(self.socket_path)
+                        replay_command = json.dumps({"command": ["loadfile", self.current_file, "replace"]}) + "\n"
+                        sock.sendall(replay_command.encode('utf-8'))
+                        sock.close()
+                    except Exception:
+                        pass  # Best effort to replay
+                
                 try:
                     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
                     sock.connect(self.socket_path)
@@ -86,6 +99,7 @@ class MusicPlayer:
         Raises:
             RuntimeError: If unable to play the file after retrying.
         """
+        self.current_file = filename
         self._send_command(["loadfile", filename, "replace"], retry=retry)
     
     def toggle_pause(self) -> None:
