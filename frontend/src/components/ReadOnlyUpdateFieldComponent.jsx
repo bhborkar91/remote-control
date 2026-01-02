@@ -15,25 +15,18 @@ function ReadOnlyUpdateFieldComponent({ field, value, onValueUpdate }) {
 
     const initializeWebSocket = async () => {
       try {
-        // Fetch session ID from backend
-        const response = await fetch(`${API_BASE_URL}/session`, {
-          credentials: 'include'
-        });
+        // Get auth token from localStorage
+        const token = localStorage.getItem('auth_token');
         
-        if (!response.ok) {
-          console.error(`Failed to get session ID for ${field.name}`);
+        if (!token) {
+          console.error(`No auth token found for ${field.name}`);
           return;
         }
-        
-        const data = await response.json();
-        const sessionId = data.session_id;
-        
-        console.log(`Using session ID: ${sessionId} for ${field.name}`);
 
         // Check if component is still mounted
         if (!isActive) return;
 
-        // Create WebSocket connection after getting session ID
+        // Create WebSocket connection
         socket = io(API_BASE_URL, {
           autoConnect: false
         });
@@ -42,8 +35,8 @@ function ReadOnlyUpdateFieldComponent({ field, value, onValueUpdate }) {
         socket.on('connect', () => {
           console.log(`Connected to WebSocket for ${field.name}`);
           
-          // Send session_id message
-          socket.send(`session_id ${sessionId}`);
+          // Send auth message with token
+          socket.send(`auth ${token}`);
           
           // Send data message to start polling
           socket.send(`data ${field.appname} ${field.data_key}`);
@@ -61,6 +54,10 @@ function ReadOnlyUpdateFieldComponent({ field, value, onValueUpdate }) {
 
         socket.on('error', (data) => {
           console.error(`Error for ${field.name}:`, data);
+          // If authentication error, user might need to re-login
+          if (data.message && data.message.includes('auth')) {
+            console.error('WebSocket authentication failed. Please re-login.');
+          }
         });
 
         socket.on('disconnect', () => {

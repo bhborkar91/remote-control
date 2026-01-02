@@ -1,16 +1,21 @@
-from flask import Flask, jsonify, request, session
+from flask import Flask, jsonify, request
 from flask_cors import CORS
-from flask_socketio import SocketIO, emit, disconnect
+from flask_socketio import SocketIO
 from context import Context, _server_session_storage
 from apps import RootApp, MessageApp, MusicApp
 from fields import FieldGroup, Button
+from websocket_handlers import init_socketio_handlers
 import os
 import time
 import json
+import jwt
+import uuid
+from functools import wraps
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY', 'dev-secret-key-change-in-production')
-CORS(app, supports_credentials=True)  # Enable CORS for all routes with credentials
+JWT_SECRET = os.environ.get('JWT_SECRET', 'jwt-secret-key-change-in-production')
+CORS(app)  # No credentials needed with JWT
 socketio = SocketIO(app, cors_allowed_origins="*")
 
 apps = {
@@ -19,28 +24,78 @@ apps = {
     "music": MusicApp()
 }
 
+# Initialize WebSocket handlers
+init_socketio_handlers(socketio, apps, JWT_SECRET)
+
+# Simple user store (in production, use a database)
+USERS = {
+    "admin": "admin"  # username: password
+}
+
+def require_auth(f):
+    """Decorator to require JWT authentication"""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        auth_header = request.headers.get('Authorization')
+        if not auth_header or not auth_header.startswith('Bearer '):
+            return jsonify({"error": "Missing or invalid authorization header"}), 401
+        
+        token = auth_header.split(' ')[1]
+        try:
+            payload = jwt.decode(token, JWT_SECRET, algorithms=['HS256'])
+            request.session_id = payload['session_id']
+            return f(*args, **kwargs)
+        except jwt.ExpiredSignatureError:
+            return jsonify({"error": "Token has expired"}), 401
+        except jwt.InvalidTokenError:
+            return jsonify({"error": "Invalid token"}), 401
+    
+    return decorated_function
+
 def get_session_dict():
-    """Get session dict, optionally overridden by X-Session-ID header"""
-    session_id = request.headers.get('X-Session-ID')
-    if session_id:
-        # Use custom session ID from header
-        return {'_session_id': session_id}
-    return session
+    """Get session dict from JWT token"""
+    return {'_session_id': request.session_id}
+
+@app.route('/auth', methods=['POST'])
+def auth():
+    """Authenticate user and return JWT with session ID"""
+    data = request.get_json() or {}
+    username = data.get('username')
+    password = data.get('password')
+    
+    if not username or not password:
+        return jsonify({"error": "Username and password required"}), 400
+    
+    if username not in USERS or USERS[username] != password:
+        return jsonify({"error": "Invalid credentials"}), 401
+    
+    # Create session ID
+    session_id = username
+    
+    # Initialize session storage
+    if session_id not in _server_session_storage:
+        _server_session_storage[session_id] = {}
+    
+    # Create JWT token
+    token = jwt.encode({
+        'session_id': session_id,
+        'username': username
+    }, JWT_SECRET, algorithm='HS256')
+    
+    return jsonify({
+        "token": token,
+        "session_id": session_id
+    })
 
 @app.route('/apps', methods=['GET'])
+@require_auth
 def get_apps():
     """Get a list of all available apps"""
     app_list = list(apps.keys())
     return jsonify({"apps": app_list})
 
-@app.route('/session', methods=['GET'])
-def get_session_info():
-    """Get session ID for WebSocket connections"""
-    context = Context(get_session_dict())
-    context.save()
-    return jsonify({"session_id": context._session_id})
-
 @app.route('/apps/<appname>', methods=['GET'])
+@require_auth
 def get_app(appname):
     """Call the get method on the specified app"""
     if appname not in apps:
@@ -61,6 +116,7 @@ def get_app(appname):
     return jsonify(parent.describe())
 
 @app.route('/apps/<appname>', methods=['POST'])
+@require_auth
 def post_app(appname):
     """Call the post method on the specified app"""
     if appname not in apps:
@@ -86,6 +142,7 @@ def post_app(appname):
     return jsonify(parent.describe())
 
 @app.route('/apps/<appname>/data/<key>', methods=['GET'])
+@require_auth
 def get_app_data(appname, key):
     """Call the data method on the specified app"""
     if appname not in apps:
@@ -110,90 +167,6 @@ def get_app_data(appname, key):
         import traceback
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500
-
-@socketio.on('connect')
-def handle_connect():
-    """Handle WebSocket connection"""
-    print('Client connected')
-
-@socketio.on('disconnect')
-def handle_disconnect():
-    """Handle WebSocket disconnection"""
-    print('Client disconnected')
-
-@socketio.on('message')
-def handle_message(msg):
-    """Handle WebSocket messages for data polling"""
-    print(f'Received message: {msg}')
-    
-    # Parse first message: "session_id <id>"
-    if msg.startswith('session_id '):
-        session_id = msg.split(' ', 1)[1]
-        # Store session_id in the connection context
-        request.environ['ws_session_id'] = session_id
-        emit('status', {'message': 'Session ID received'})
-        return
-    
-    # Parse second message: "data <appname> <key>"
-    if msg.startswith('data '):
-        parts = msg.split(' ', 2)
-        if len(parts) != 3:
-            emit('error', {'message': 'Invalid data message format. Expected: data <appname> <key>'})
-            return
-        
-        _, appname, key = parts
-        session_id = request.environ.get('ws_session_id')
-        
-        if not session_id:
-            emit('error', {'message': 'Session ID not set. Send "session_id <id>" first.'})
-            return
-        
-        if appname not in apps:
-            emit('error', {'message': f'App "{appname}" not found'})
-            return
-        
-        app_instance = apps[appname]
-        
-        if not hasattr(app_instance, 'data'):
-            emit('error', {'message': f'App "{appname}" does not support data method'})
-            return
-        
-        # Start polling
-        emit('status', {'message': f'Starting to poll {appname}.data({key})'})
-        
-        try:
-            while True:
-                # Get session data
-                if session_id not in _server_session_storage:
-                    emit('error', {'message': 'Session not found'})
-                    break
-                
-                session_data = _server_session_storage[session_id]
-                context = Context({'_session_id': session_id})
-                context.session = session_data
-                
-                # Call the data method
-                try:
-                    result = app_instance.data(context, key)
-                    emit('data', {
-                        'appname': appname,
-                        'key': key,
-                        'result': result,
-                        'timestamp': time.time()
-                    })
-                except Exception as e:
-                    emit('error', {'message': f'Error calling data method: {str(e)}'})
-                    print(f"Error calling {appname}.data({key}): {e}")
-                    import traceback
-                    traceback.print_exc()
-                
-                # Wait 1 second before next poll
-                socketio.sleep(1)
-        except Exception as e:
-            emit('error', {'message': f'Polling stopped: {str(e)}'})
-            print(f"Polling error: {e}")
-            import traceback
-            traceback.print_exc()
 
 if __name__ == '__main__':
     socketio.run(app, debug=True, allow_unsafe_werkzeug=True)

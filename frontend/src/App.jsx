@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import './App.css';
 import FormRenderer from './components/FormRenderer';
+import Login from './components/Login';
 
 const API_BASE_URL = 'http://localhost:5000';
 
@@ -8,20 +9,45 @@ function App() {
   const [formData, setFormData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [authToken, setAuthToken] = useState(null);
 
   useEffect(() => {
-    loadApp('root');
+    // Check if token exists in localStorage
+    const token = localStorage.getItem('auth_token');
+    if (token) {
+      setAuthToken(token);
+      loadApp('root');
+    } else {
+      setLoading(false);
+    }
   }, []);
+
+  const handleLogin = (token) => {
+    setAuthToken(token);
+    loadApp('root');
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('auth_token');
+    setAuthToken(null);
+    setFormData(null);
+  };
 
   const loadApp = async (appName) => {
     try {
       setLoading(true);
       setError(null);
       const response = await fetch(`${API_BASE_URL}/apps/${appName}`, {
-        credentials: 'include'
+        headers: {
+          'Authorization': `Bearer ${authToken || localStorage.getItem('auth_token')}`
+        }
       });
       
       if (!response.ok) {
+        if (response.status === 401) {
+          handleLogout();
+          throw new Error('Session expired. Please login again.');
+        }
         throw new Error('Failed to load app');
       }
       
@@ -41,9 +67,9 @@ function App() {
       
       const options = {
         method: method.toUpperCase(),
-        credentials: 'include',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`
         }
       };
       
@@ -54,6 +80,10 @@ function App() {
       const response = await fetch(`${API_BASE_URL}/apps/${action}`, options);
       
       if (!response.ok) {
+        if (response.status === 401) {
+          handleLogout();
+          throw new Error('Session expired. Please login again.');
+        }
         const errorText = await response.text();
         throw new Error(errorText || 'Action failed');
       }
@@ -69,13 +99,21 @@ function App() {
     }
   };
 
+  // Show login page if not authenticated
+  if (!authToken) {
+    return <Login onLogin={handleLogin} />;
+  }
+
   if (loading && !formData) {
     return <div className="container"><div className="loading">Loading...</div></div>;
   }
 
   return (
     <div className="container">
-      <h1>Remote Control</h1>
+      <div className="header">
+        <h1>Remote Control</h1>
+        <button className="logout-button" onClick={handleLogout}>Logout</button>
+      </div>
       {error && <div className="error">Error: {error}</div>}
       {formData && (
         <FormRenderer 
