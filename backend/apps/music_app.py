@@ -183,14 +183,7 @@ class MusicApp:
             context.set_session("music_search_results", [])
             context.set_session("music_search_term", "")
             
-            fields = []
-            fields.extend(self._get_player_status_fields(player))
-            fields.extend([
-                StringField("search", ""),
-                Button("Search", "music", "post")
-            ])
-            
-            return FieldGroup("Music Search", fields)
+            return None
         
         # Get search results
         results = self._search_music(search_term)
@@ -199,25 +192,7 @@ class MusicApp:
         context.set_session("music_search_results", results)
         context.set_session("music_search_term", search_term)
         
-        # Create field list with search field and button
-        fields = []
-        fields.extend(self._get_player_status_fields(player))
-        fields.extend([
-            StringField("search", search_term),
-            Button("Search", "music", "post")
-        ])
-        
-        # Add results group if there are any results
-        if results:
-            result_buttons = [
-                Button(result['name'], "music", "post", "selected", result['path']) 
-                for result in results
-            ]
-            fields.append(
-                FieldGroup("Results", result_buttons)
-            )
-        
-        return FieldGroup("Music Search", fields)
+        return None
 
     def data(self, context: Context, key: str):
         """Return data for WebSocket polling"""

@@ -131,6 +131,12 @@ def post_app(appname):
     result = app_instance.post(context)
     context.save()
     
+    # If post returns None, call get method instead
+    if result is None:
+        context = Context(get_session_dict())
+        result = app_instance.get(context)
+        context.save()
+    
     # Create common controls fieldgroup with refresh button
     common_controls = FieldGroup("Controls", [
         Button("Refresh", appname, "get")
