@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 from context import Context
-from fields import StringField, Button, FieldGroup, ReadOnlyField
+from fields import StringField, Button, FieldGroup, ReadOnlyField, ReadOnlyUpdateField
 from file_opener import open_file
 from music_player import MusicPlayer
 
@@ -44,13 +44,13 @@ class MusicApp:
         if status_text:
             # Player is running
             return [
-                ReadOnlyField("Now Playing", status_text),
+                ReadOnlyUpdateField("Now Playing", status_text, "music", "status"),
                 Button("Toggle Pause", "music", "post", "action", "toggle_pause")
             ]
         else:
             # Player is not running, show restart button
             return [
-                ReadOnlyField("Now Playing", f"{player.current_file} - Player not running"),
+                ReadOnlyUpdateField("Now Playing", f"{player.current_file} - Player not running", "music", "status"),
                 Button("Restart Player", "music", "post", "action", "restart_player")
             ]
     
