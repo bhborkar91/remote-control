@@ -4,4 +4,5 @@ flask-socketio==5.3.5
 python-socketio==5.10.0
 requests==2.31.0
 PyJWT==2.8.0
+bcrypt==4.1.2
 pytest==7.4.3
