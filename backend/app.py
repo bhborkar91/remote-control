@@ -5,6 +5,7 @@ from helpers.context import Context, initialize_session
 from apps import RootApp, MessageApp, MusicApp
 from fields import FieldGroup, Button
 from websocket_handlers import init_socketio_handlers
+from auth_service import AuthService
 import os
 import time
 import json
@@ -18,19 +19,20 @@ JWT_SECRET = os.environ.get('JWT_SECRET', 'jwt-secret-key-change-in-production')
 CORS(app)  # No credentials needed with JWT
 socketio = SocketIO(app, cors_allowed_origins="*")
 
+# Initialize authentication service
+auth_service = AuthService(jwt_secret=JWT_SECRET)
+
+# Initialize authentication service
+auth_service = AuthService(jwt_secret=JWT_SECRET)
+
 apps = {
     "root": RootApp(),
     "message": MessageApp(),
     "music": MusicApp()
 }
 
-# Initialize WebSocket handlers
-init_socketio_handlers(socketio, apps, JWT_SECRET)
-
-# Simple user store (in production, use a database)
-USERS = {
-    "admin": "admin"  # username: password
-}
+# Initialize WebSocket handlers with auth_service
+init_socketio_handlers(socketio, apps, auth_service)
 
 def require_auth(f):
     """Decorator to require JWT authentication"""
@@ -41,14 +43,13 @@ def require_auth(f):
             return jsonify({"error": "Missing or invalid authorization header"}), 401
         
         token = auth_header.split(' ')[1]
-        try:
-            payload = jwt.decode(token, JWT_SECRET, algorithms=['HS256'])
-            request.session_id = payload['session_id']
-            return f(*args, **kwargs)
-        except jwt.ExpiredSignatureError:
-            return jsonify({"error": "Token has expired"}), 401
-        except jwt.InvalidTokenError:
-            return jsonify({"error": "Invalid token"}), 401
+        payload = auth_service.verify_token(token)
+        
+        if not payload:
+            return jsonify({"error": "Invalid or expired token"}), 401
+        
+        request.session_id = payload['session_id']
+        return f(*args, **kwargs)
     
     return decorated_function
 
@@ -66,20 +67,18 @@ def auth():
     if not username or not password:
         return jsonify({"error": "Username and password required"}), 400
     
-    if username not in USERS or USERS[username] != password:
+    # Authenticate using AuthService
+    token = auth_service.login(username, password)
+    
+    if not token:
         return jsonify({"error": "Invalid credentials"}), 401
     
-    # Create session ID
-    session_id = username
+    # Get session_id from token
+    payload = auth_service.verify_token(token)
+    session_id = payload['session_id']
     
     # Initialize session storage
     initialize_session(session_id)
-    
-    # Create JWT token
-    token = jwt.encode({
-        'session_id': session_id,
-        'username': username
-    }, JWT_SECRET, algorithm='HS256')
     
     return jsonify({
         "token": token,

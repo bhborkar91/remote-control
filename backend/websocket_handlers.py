@@ -2,11 +2,16 @@ from flask import request
 from flask_socketio import emit
 from helpers.context import Context, has_session, get_session_data
 import time
-import jwt
 
 
-def init_socketio_handlers(socketio, apps, jwt_secret):
-    """Initialize WebSocket handlers"""
+def init_socketio_handlers(socketio, apps, auth_service):
+    """Initialize WebSocket handlers
+    
+    Args:
+        socketio: SocketIO instance
+        apps: Dictionary of app instances
+        auth_service: AuthService instance for token verification
+    """
     
     @socketio.on('connect')
     def handle_connect():
@@ -26,14 +31,16 @@ def init_socketio_handlers(socketio, apps, jwt_secret):
         # Parse first message: "auth <token>"
         if msg.startswith('auth '):
             token = msg.split(' ', 1)[1]
-            try:
-                payload = jwt.decode(token, jwt_secret, algorithms=['HS256'])
-                session_id = payload['session_id']
-                # Store session_id in the connection context
-                request.environ['ws_session_id'] = session_id
-                emit('status', {'message': 'Authentication successful'})
-            except jwt.InvalidTokenError:
-                emit('error', {'message': 'Invalid token'})
+            payload = auth_service.verify_token(token)
+            
+            if not payload:
+                emit('error', {'message': 'Invalid or expired token'})
+                return
+            
+            session_id = payload['session_id']
+            # Store session_id in the connection context
+            request.environ['ws_session_id'] = session_id
+            emit('status', {'message': 'Authentication successful'})
             return
         
         # Parse second message: "data <appname> <key>"
