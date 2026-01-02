@@ -54,13 +54,16 @@ function App() {
       const response = await fetch(`${API_BASE_URL}/apps/${action}`, options);
       
       if (!response.ok) {
-        throw new Error('Action failed');
+        const errorText = await response.text();
+        throw new Error(errorText || 'Action failed');
       }
       
       const data = await response.json();
       setFormData(data);
     } catch (err) {
       setError(err.message);
+      setLoading(false);
+      return;
     } finally {
       setLoading(false);
     }
@@ -70,13 +73,10 @@ function App() {
     return <div className="container"><div className="loading">Loading...</div></div>;
   }
 
-  if (error) {
-    return <div className="container"><div className="error">Error: {error}</div></div>;
-  }
-
   return (
     <div className="container">
       <h1>Remote Control</h1>
+      {error && <div className="error">Error: {error}</div>}
       {formData && (
         <FormRenderer 
           data={formData} 

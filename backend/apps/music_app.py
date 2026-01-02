@@ -1,24 +1,44 @@
 import os
 from pathlib import Path
 from context import Context
-from fields import StringField, Button, FieldGroup
+from fields import StringField, Button, FieldGroup, ReadOnlyField
 from file_opener import open_file
+from music_player import MusicPlayer
 
 class MusicApp:
     def __init__(self, music_dir: Path = None):
         self.music_dir = music_dir if music_dir is not None else Path.home() / "Music"
+        self.player = MusicPlayer()
     
     def get(self, context: Context):
-        return FieldGroup("Music Search", [
+        fields = []
+        
+        # If a song is selected in session, show currently playing file
+        selected_file = context.get_session("selected_file")
+        if selected_file:
+            fields.append(ReadOnlyField("Now Playing", selected_file))
+            fields.append(Button("Toggle Pause", "music", "post", "action", "toggle_pause"))
+        
+        fields.extend([
             StringField("search", ""),
             Button("Search", "music", "post")
         ])
+        
+        return FieldGroup("Music Search", fields)
     
     def post(self, context: Context):
         selected = context.get_data("selected", "")
         search_term = context.get_data("search", "")
+        action = context.get_data("action", "")
         
-        # If a song is selected, validate and open it
+        # Handle toggle pause action
+        if action == "toggle_pause":
+            try:
+                self.player.toggle_pause()
+            except Exception as e:
+                print(f"Error toggling pause: {e}")
+        
+        # If a song is selected, validate and play it
         if selected:
             # Construct full path from relative path
             full_path = self.music_dir / selected
@@ -30,27 +50,46 @@ class MusicApp:
                 resolved_music_dir = self.music_dir.resolve()
                 
                 if resolved_path.is_relative_to(resolved_music_dir) and resolved_path.exists():
-                    print(f"Opening: {resolved_path}")
-                    open_file(str(resolved_path))
+                    print(f"Playing: {resolved_path}")
+                    # Store selected file in session
+                    context.set_session("selected_file", selected)
+                    # Play the file using music player
+                    self.player.play(str(resolved_path))
                 else:
                     print(f"Invalid file path: {selected}")
             except Exception as e:
-                print(f"Error opening file: {e}")
+                print(f"Error playing file: {e}")
             
-            fields = [
+            fields = []
+            
+            # Add currently playing file
+            if context.get_session("selected_file"):
+                fields.append(ReadOnlyField("Now Playing", context.get_session("selected_file")))
+                fields.append(Button("Toggle Pause", "music", "post", "action", "toggle_pause"))
+            
+            fields.extend([
                 StringField("search", search_term),
                 Button("Search", "music", "post")
-            ]
+            ])
+            
             return FieldGroup("Music Search", fields)
         
         # Get search results
         results = self._search_music(search_term)
         
         # Create field list with search field and button
-        fields = [
+        fields = []
+        
+        # Add currently playing file if present
+        selected_file = context.get_session("selected_file")
+        if selected_file:
+            fields.append(ReadOnlyField("Now Playing", selected_file))
+            fields.append(Button("Toggle Pause", "music", "post", "action", "toggle_pause"))
+        
+        fields.extend([
             StringField("search", search_term),
             Button("Search", "music", "post")
-        ]
+        ])
         
         # Add results group if there are any results
         if results:
