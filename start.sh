@@ -12,6 +12,37 @@ BACKEND_PID=""
 FRONTEND_PID=""
 SHOULD_EXIT=false
 
+# Function to setup backend environment
+setup_backend() {
+    echo -e "${BLUE}Checking backend environment...${NC}"
+    cd backend
+    
+    # Create venv if it doesn't exist
+    if [ ! -d "venv" ]; then
+        echo -e "${YELLOW}Virtual environment not found. Creating venv...${NC}"
+        python3 -m venv venv
+        if [ $? -ne 0 ]; then
+            echo -e "${RED}Failed to create virtual environment${NC}"
+            cd ..
+            return 1
+        fi
+        echo -e "${GREEN}Virtual environment created successfully${NC}"
+    fi
+    
+    # Install/update requirements
+    echo -e "${BLUE}Installing Python dependencies...${NC}"
+    ./venv/bin/pip install -q -r requirements.txt
+    if [ $? -ne 0 ]; then
+        echo -e "${RED}Failed to install dependencies${NC}"
+        cd ..
+        return 1
+    fi
+    echo -e "${GREEN}Python dependencies installed${NC}"
+    
+    cd ..
+    return 0
+}
+
 # Function to start backend
 start_backend() {
     echo -e "${BLUE}Starting backend server...${NC}"
@@ -76,6 +107,12 @@ monitor_processes() {
 trap cleanup SIGINT SIGTERM EXIT
 
 echo -e "${GREEN}Starting Remote Control App with auto-restart...${NC}\n"
+
+# Setup backend environment
+if ! setup_backend; then
+    echo -e "${RED}Backend setup failed. Exiting.${NC}"
+    exit 1
+fi
 
 # Start both servers
 start_backend
