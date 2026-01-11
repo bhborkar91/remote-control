@@ -2,8 +2,7 @@ import { useState, useEffect } from 'react';
 import './App.css';
 import FormRenderer from './components/FormRenderer';
 import Login from './components/Login';
-
-const API_BASE_URL = 'http://localhost:5000';
+import { API_BASE_URL } from './config';
 
 function App() {
   const [formData, setFormData] = useState(null);

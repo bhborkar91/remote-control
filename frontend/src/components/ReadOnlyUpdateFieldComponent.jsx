@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { io } from 'socket.io-client';
 import './FormRenderer.css';
-
-const API_BASE_URL = 'http://localhost:5000';
+import { SOCKET_URL } from '../config';
 
 function ReadOnlyUpdateFieldComponent({ field, value, onValueUpdate, onRefresh }) {
   const socketRef = useRef(null);
@@ -27,7 +26,7 @@ function ReadOnlyUpdateFieldComponent({ field, value, onValueUpdate, onRefresh }
         if (!isActive) return;
 
         // Create WebSocket connection
-        socket = io(API_BASE_URL, {
+        socket = io(SOCKET_URL, {
           autoConnect: false
         });
         socketRef.current = socket;
