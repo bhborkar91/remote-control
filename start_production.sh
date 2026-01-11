@@ -49,7 +49,7 @@ done
 # Set default values
 export MODE=production
 export BACKEND_PORT=${BACKEND_PORT:-5000}
-export NGINX_PORT=${NGINX_PORT:-80}
+export NGINX_PORT=${NGINX_PORT:-1080}
 export WORKERS=${WORKERS:-4}
 export LOG_LEVEL=${LOG_LEVEL:-info}
 
@@ -127,75 +127,24 @@ if ! command -v nginx &> /dev/null; then
     exit 1
 fi
 
-# Check if we need sudo for nginx
-NGINX_CMD="nginx"
-if [ "$NGINX_PORT" -lt 1024 ] && [ "$(id -u)" -ne 0 ]; then
-    echo "Note: Port $NGINX_PORT requires sudo privileges"
-    NGINX_CMD="sudo nginx"
-fi
-
-# Stop existing nginx if running
-$NGINX_CMD -s stop 2>/dev/null || true
-
 echo "✓ Nginx configured"
 echo ""
 
-# Step 4: Start Backend
-echo "Step 4: Starting backend server..."
-cd "$BACKEND_DIR"
+# Step 4: Configure Supervisord
+echo "Step 4: Configuring Supervisord..."
 
-# Kill any existing gunicorn process
-pkill -f "gunicorn.*app:app" 2>/dev/null || true
+# Generate supervisord config with actual paths
+SUPERVISORD_CONF="$PROJECT_ROOT/supervisord.conf"
+SUPERVISORD_CONF_GENERATED="$PROJECT_ROOT/supervisord.conf.generated"
 
-# Start Gunicorn in background
-gunicorn \
-    --config gunicorn_config.py \
-    --bind "127.0.0.1:$BACKEND_PORT" \
-    --workers "$WORKERS" \
-    --worker-class geventwebsocket.gunicorn.workers.GeventWebSocketWorker \
-    --log-level "$LOG_LEVEL" \
-    --access-logfile - \
-    --error-logfile - \
-    --daemon \
-    --pid "$PROJECT_ROOT/gunicorn.pid" \
-    app:app
+sed "s|__PROJECT_ROOT__|$PROJECT_ROOT|g" "$SUPERVISORD_CONF" > "$SUPERVISORD_CONF_GENERATED"
+sed -i "s|__BACKEND_PORT__|$BACKEND_PORT|g" "$SUPERVISORD_CONF_GENERATED"
+sed -i "s|__WORKERS__|$WORKERS|g" "$SUPERVISORD_CONF_GENERATED"
+sed -i "s|__LOG_LEVEL__|$LOG_LEVEL|g" "$SUPERVISORD_CONF_GENERATED"
+sed -i "s|__NGINX_PORT__|$NGINX_PORT|g" "$SUPERVISORD_CONF_GENERATED"
 
-# Wait for backend to start
-echo -n "Waiting for backend to be ready"
-for i in {1..30}; do
-    if curl -s http://127.0.0.1:$BACKEND_PORT/health > /dev/null 2>&1; then
-        echo " ✓"
-        break
-    fi
-    echo -n "."
-    sleep 1
-    if [ $i -eq 30 ]; then
-        echo " ✗"
-        echo "Error: Backend failed to start"
-        exit 1
-    fi
-done
-
-echo "✓ Backend started on port $BACKEND_PORT"
-echo ""
-
-# Step 5: Start Nginx
-echo "Step 5: Starting Nginx..."
-$NGINX_CMD -c "$NGINX_CONF_GENERATED"
-
-# Verify nginx started
-sleep 2
-if curl -s http://localhost:$NGINX_PORT/health > /dev/null 2>&1; then
-    echo "✓ Nginx started on port $NGINX_PORT"
-else
-    echo "Warning: Nginx may not have started correctly"
-fi
-echo ""
-
-# Step 6: Optional ngrok
+# Configure ngrok in supervisord
 if [ "$USE_NGROK" = true ]; then
-    echo "Step 6: Setting up ngrok..."
-    
     # Check if ngrok is installed
     if ! command -v ngrok &> /dev/null; then
         echo "Error: ngrok is not installed"
@@ -204,69 +153,129 @@ if [ "$USE_NGROK" = true ]; then
         exit 1
     fi
     
-    # Kill existing ngrok
-    pkill ngrok 2>/dev/null || true
-    sleep 2
+    sed -i "s|__NGROK_AUTOSTART__|true|g" "$SUPERVISORD_CONF_GENERATED"
     
-    # Start ngrok
     if [ -n "$NGROK_SUBDOMAIN" ]; then
-        echo "Starting ngrok with subdomain: $NGROK_SUBDOMAIN"
-        ngrok http $NGINX_PORT --subdomain="$NGROK_SUBDOMAIN" > /dev/null 2>&1 &
+        sed -i "s|__NGROK_SUBDOMAIN_FLAG__|--subdomain=$NGROK_SUBDOMAIN|g" "$SUPERVISORD_CONF_GENERATED"
     else
-        echo "Starting ngrok..."
-        ngrok http $NGINX_PORT > /dev/null 2>&1 &
+        sed -i "s|__NGROK_SUBDOMAIN_FLAG__||g" "$SUPERVISORD_CONF_GENERATED"
     fi
-    
-    # Wait for ngrok to start
-    echo -n "Waiting for ngrok to be ready"
-    for i in {1..20}; do
-        if curl -s http://localhost:4040/api/tunnels > /dev/null 2>&1; then
+else
+    sed -i "s|__NGROK_AUTOSTART__|false|g" "$SUPERVISORD_CONF_GENERATED"
+    sed -i "s|__NGROK_SUBDOMAIN_FLAG__||g" "$SUPERVISORD_CONF_GENERATED"
+fi
+
+echo "✓ Supervisord configured"
+echo ""
+
+# Step 5: Start all services with Supervisord
+echo "Step 5: Starting all services with Supervisord..."
+
+# Stop any existing supervisord
+if [ -f "$PROJECT_ROOT/supervisord.pid" ]; then
+    OLD_PID=$(cat "$PROJECT_ROOT/supervisord.pid")
+    if ps -p $OLD_PID > /dev/null 2>&1; then
+        echo "Stopping existing supervisord..."
+        "$BACKEND_DIR/venv/bin/supervisorctl" -c "$SUPERVISORD_CONF_GENERATED" shutdown 2>/dev/null || true
+        sleep 2
+    fi
+fi
+
+# Function to perform health checks and display deployment info
+perform_post_startup_checks() {
+    # Wait for services to start
+    echo -n "Waiting for services to start"
+    for i in {1..30}; do
+        # Check if both backend and nginx are running
+        BACKEND_STATUS=$("$BACKEND_DIR/venv/bin/supervisorctl" -c "$SUPERVISORD_CONF_GENERATED" status backend 2>/dev/null | grep -c "RUNNING" || echo "0")
+        NGINX_STATUS=$("$BACKEND_DIR/venv/bin/supervisorctl" -c "$SUPERVISORD_CONF_GENERATED" status nginx 2>/dev/null | grep -c "RUNNING" || echo "0")
+        
+        if [ "$BACKEND_STATUS" = "1" ] && [ "$NGINX_STATUS" = "1" ]; then
             echo " ✓"
             break
         fi
         echo -n "."
         sleep 1
+        if [ $i -eq 30 ]; then
+            echo " ✗"
+            echo "Error: Services failed to start"
+            echo "Check status with: $BACKEND_DIR/venv/bin/supervisorctl -c $SUPERVISORD_CONF_GENERATED status"
+            exit 1
+        fi
     done
-    
-    # Get ngrok URL
+
+    # Verify health endpoint
     sleep 2
-    NGROK_URL=$(curl -s http://localhost:4040/api/tunnels | grep -o '"public_url":"https://[^"]*' | head -1 | cut -d'"' -f4)
-    
-    if [ -n "$NGROK_URL" ]; then
-        echo "✓ Ngrok tunnel established!"
-        echo ""
-        echo "Public URL: $NGROK_URL"
-        echo "Ngrok dashboard: http://localhost:4040"
+    if curl -s http://localhost:$NGINX_PORT/health > /dev/null 2>&1; then
+        echo "✓ All services started successfully"
     else
-        echo "Warning: Could not retrieve ngrok URL"
-        echo "Check ngrok dashboard at: http://localhost:4040"
+        echo "Warning: Services started but health check failed"
+        echo "Check status: $BACKEND_DIR/venv/bin/supervisorctl -c $SUPERVISORD_CONF_GENERATED status"
     fi
     echo ""
-fi
 
-# Summary
-echo "========================================="
-echo "✓ Deployment Complete!"
-echo "========================================="
-echo ""
-echo "Services:"
-echo "  Frontend + Backend: http://localhost:$NGINX_PORT"
-echo "  Backend API:        http://localhost:$NGINX_PORT/api/"
-echo "  Health Check:       http://localhost:$NGINX_PORT/health"
-if [ "$USE_NGROK" = true ] && [ -n "$NGROK_URL" ]; then
-    echo "  Public URL:         $NGROK_URL"
-fi
-echo ""
-echo "Management Commands:"
-echo "  Stop backend:  kill \$(cat $PROJECT_ROOT/gunicorn.pid)"
-echo "  Stop nginx:    $NGINX_CMD -s stop"
-if [ "$USE_NGROK" = true ]; then
-    echo "  Stop ngrok:    pkill ngrok"
-fi
-echo "  View logs:     tail -f $PROJECT_ROOT/nginx.access.log"
-echo ""
-echo "Press Ctrl+C to view status, or use commands above to stop services"
-echo ""
+    # Get ngrok URL if enabled
+    NGROK_URL=""
+    if [ "$USE_NGROK" = true ]; then
+        echo "Waiting for ngrok tunnel..."
+        sleep 3
+        for i in {1..20}; do
+            NGROK_URL=$(curl -s http://localhost:4040/api/tunnels 2>/dev/null | grep -o '"public_url":"https://[^"]*' | head -1 | cut -d'"' -f4 || echo "")
+            if [ -n "$NGROK_URL" ]; then
+                echo "✓ Ngrok tunnel established: $NGROK_URL"
+                break
+            fi
+            sleep 1
+        done
+        if [ -z "$NGROK_URL" ]; then
+            echo "Warning: Could not retrieve ngrok URL"
+            echo "Check ngrok dashboard at: http://localhost:4040"
+        fi
+        echo ""
+    fi
 
-# Keep script running to show logs
-tail -f "$PROJECT_ROOT/nginx.access.log" 2>/dev/null || tail -f /dev/null
+    # Summary
+    echo "========================================="
+    echo "✓ Deployment Complete!"
+    echo "========================================="
+    echo ""
+    echo "Services:"
+    echo "  Frontend + Backend: http://localhost:$NGINX_PORT"
+    echo "  Backend API:        http://localhost:$NGINX_PORT/api/"
+    echo "  Health Check:       http://localhost:$NGINX_PORT/health"
+    if [ "$USE_NGROK" = true ] && [ -n "$NGROK_URL" ]; then
+        echo "  Public URL:         $NGROK_URL"
+        echo "  Ngrok Dashboard:    http://localhost:4040"
+    fi
+    echo ""
+    echo "Management Commands:"
+    echo "  Stop all:       $BACKEND_DIR/venv/bin/supervisorctl -c $SUPERVISORD_CONF_GENERATED shutdown"
+    echo "  Status:         $BACKEND_DIR/venv/bin/supervisorctl -c $SUPERVISORD_CONF_GENERATED status"
+    echo "  Restart:        $BACKEND_DIR/venv/bin/supervisorctl -c $SUPERVISORD_CONF_GENERATED restart all"
+    echo "  Logs (backend): tail -f $PROJECT_ROOT/backend.log"
+    echo "  Logs (nginx):   tail -f $PROJECT_ROOT/nginx.access.log"
+    if [ "$USE_NGROK" = true ]; then
+        echo "  Logs (ngrok):   tail -f $PROJECT_ROOT/ngrok.log"
+    fi
+    echo ""
+    echo "Or use the stop script: ./stop_production.sh"
+    echo ""
+
+    # Show service status
+    echo "Service Status:"
+    "$BACKEND_DIR/venv/bin/supervisorctl" -c "$SUPERVISORD_CONF_GENERATED" status
+
+    echo ""
+    echo "========================================="
+    echo "Supervisord is now running in foreground"
+    echo "Press Ctrl+C to stop all services"
+    echo "========================================="
+    echo ""
+}
+
+# Start the post-startup checks in background
+perform_post_startup_checks &
+
+# Start supervisord in foreground (this will block and keep script running)
+cd "$PROJECT_ROOT"
+"$BACKEND_DIR/venv/bin/supervisord" -c "$SUPERVISORD_CONF_GENERATED"

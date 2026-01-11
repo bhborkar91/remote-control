@@ -20,4 +20,18 @@ nginx.conf.generated
 nginx.pid
 nginx.access.log
 nginx.error.log
+nginx.stdout.log
+nginx.stderr.log
+
+# Supervisord files
+supervisord.conf.generated
+supervisord.pid
+supervisord.log
+supervisor.sock
+
+# Application logs
+backend.log
+backend.error.log
+ngrok.log
+ngrok.error.log
 gunicorn.pid
