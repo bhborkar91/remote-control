@@ -11,3 +11,10 @@ build/
 venv/
 .pytest_cache/
 .session_storage.pkl
+
+# User data - should not be committed
+backend/users.json
+
+# Generated nginx config
+nginx.conf.generated
+gunicorn.pid
