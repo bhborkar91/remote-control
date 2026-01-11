@@ -6,3 +6,6 @@ requests==2.31.0
 PyJWT==2.8.0
 bcrypt==4.1.2
 pytest==7.4.3
+gunicorn==21.2.0
+gevent==23.9.1
+gevent-websocket==0.10.1

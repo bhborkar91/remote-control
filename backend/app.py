@@ -85,6 +85,15 @@ def auth():
         "session_id": session_id
     })
 
+@app.route('/health', methods=['GET'])
+def health_check():
+    """Health check endpoint for load balancers and monitoring"""
+    return jsonify({
+        "status": "healthy",
+        "timestamp": time.time(),
+        "service": "remote-control-backend"
+    })
+
 @app.route('/apps', methods=['GET'])
 @require_auth
 def get_apps():
@@ -181,5 +190,42 @@ def get_app_data(appname, key):
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500
 
+def run_development():
+    """Run the application in development mode"""
+    socketio.run(app, debug=True, allow_unsafe_werkzeug=True, host='0.0.0.0', port=5000)
+
+def run_production():
+    """Run the application in production mode with Gunicorn"""
+    import subprocess
+    import sys
+    
+    # Get configuration from environment
+    host = os.environ.get('HOST', '0.0.0.0')
+    port = os.environ.get('PORT', '5000')
+    workers = os.environ.get('WORKERS', '4')
+    
+    # Gunicorn command with gevent worker class for WebSocket support
+    cmd = [
+        'gunicorn',
+        '--bind', f'{host}:{port}',
+        '--workers', workers,
+        '--worker-class', 'geventwebsocket.gunicorn.workers.GeventWebSocketWorker',
+        '--log-level', 'info',
+        '--access-logfile', '-',
+        '--error-logfile', '-',
+        '--timeout', '120',
+        '--keepalive', '5',
+        'app:app'
+    ]
+    
+    print(f"Starting production server on {host}:{port} with {workers} workers...")
+    subprocess.run(cmd)
+
 if __name__ == '__main__':
-    socketio.run(app, debug=True, allow_unsafe_werkzeug=True)
+    # Check if running in production mode
+    mode = os.environ.get('MODE', 'development').lower()
+    
+    if mode == 'production':
+        run_production()
+    else:
+        run_development()
