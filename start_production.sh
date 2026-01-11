@@ -263,10 +263,10 @@ echo "  Stop nginx:    $NGINX_CMD -s stop"
 if [ "$USE_NGROK" = true ]; then
     echo "  Stop ngrok:    pkill ngrok"
 fi
-echo "  View logs:     tail -f /var/log/nginx/access.log"
+echo "  View logs:     tail -f $PROJECT_ROOT/nginx.access.log"
 echo ""
 echo "Press Ctrl+C to view status, or use commands above to stop services"
 echo ""
 
 # Keep script running to show logs
-tail -f /var/log/nginx/access.log 2>/dev/null || tail -f /dev/null
+tail -f "$PROJECT_ROOT/nginx.access.log" 2>/dev/null || tail -f /dev/null

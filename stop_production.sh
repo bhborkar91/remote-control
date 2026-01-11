@@ -39,6 +39,11 @@ else
     echo "Nginx not running"
 fi
 
+# Clean up nginx PID file
+if [ -f "$PROJECT_ROOT/nginx.pid" ]; then
+    rm -f "$PROJECT_ROOT/nginx.pid"
+fi
+
 # Stop Ngrok
 if pgrep ngrok > /dev/null; then
     echo "Stopping ngrok..."

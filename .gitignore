@@ -15,6 +15,9 @@ venv/
 # User data - should not be committed
 backend/users.json
 
-# Generated nginx config
+# Generated nginx config and runtime files
 nginx.conf.generated
+nginx.pid
+nginx.access.log
+nginx.error.log
 gunicorn.pid
