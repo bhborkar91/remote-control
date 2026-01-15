@@ -31,6 +31,40 @@ h1 {
   flex: 1;
 }
 
+.header-buttons {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.qr-button {
+  background: linear-gradient(135deg, #42a5f5 0%, #478ed1 100%);
+  color: white;
+  border: none;
+  padding: 0.6rem 1.2rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition: background 0.2s, transform 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.qr-button:hover {
+  background: linear-gradient(135deg, #3a93de 0%, #3d7cbd 100%);
+  transform: translateY(-1px);
+}
+
+.qr-button:active {
+  transform: translateY(0);
+}
+
+.qr-icon {
+  font-size: 1.1rem;
+  font-weight: bold;
+}
+
 .logout-button {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;

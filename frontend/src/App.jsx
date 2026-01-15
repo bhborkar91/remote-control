@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import './App.css';
 import FormRenderer from './components/FormRenderer';
 import Login from './components/Login';
+import QRCodeModal from './components/QRCodeModal';
 import { API_BASE_URL } from './config';
 
 function App() {
@@ -10,6 +11,7 @@ function App() {
   const [error, setError] = useState(null);
   const [authToken, setAuthToken] = useState(null);
   const [currentApp, setCurrentApp] = useState('root');
+  const [showQRModal, setShowQRModal] = useState(false);
 
   useEffect(() => {
     // Check if token exists in localStorage
@@ -31,6 +33,14 @@ function App() {
     localStorage.removeItem('auth_token');
     setAuthToken(null);
     setFormData(null);
+  };
+
+  const handleShowQRCode = () => {
+    setShowQRModal(true);
+  };
+
+  const handleCloseQRModal = () => {
+    setShowQRModal(false);
   };
 
   const loadApp = async (appName) => {
@@ -126,7 +136,12 @@ function App() {
       <div className="app-content">
         <div className="header">
           <h1>Remote Control</h1>
-          <button className="logout-button" onClick={handleLogout}>Logout</button>
+          <div className="header-buttons">
+            <button className="qr-button" onClick={handleShowQRCode}>
+              <span className="qr-icon">⊡</span> QR Code
+            </button>
+            <button className="logout-button" onClick={handleLogout}>Logout</button>
+          </div>
         </div>
         {error && <div className="error">Error: {error}</div>}
         {formData && (
@@ -138,6 +153,12 @@ function App() {
           />
         )}
       </div>
+      {showQRModal && (
+        <QRCodeModal 
+          url={window.location.href} 
+          onClose={handleCloseQRModal} 
+        />
+      )}
     </div>
   );
 }
