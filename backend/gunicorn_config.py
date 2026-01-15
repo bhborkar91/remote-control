@@ -9,7 +9,7 @@ bind = f"{os.environ.get('HOST', '0.0.0.0')}:{os.environ.get('PORT', '5000')}"
 backlog = 2048
 
 # Worker processes
-workers = int(os.environ.get('WORKERS', multiprocessing.cpu_count() * 2 + 1))
+workers = 1
 worker_class = 'geventwebsocket.gunicorn.workers.GeventWebSocketWorker'
 worker_connections = 1000
 timeout = 120

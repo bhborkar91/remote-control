@@ -1,16 +1,84 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import './FormRenderer.css';
-import { SOCKET_URL } from '../config';
+import { SOCKET_URL, API_BASE_URL } from '../config';
+
+const DISCONNECT_THRESHOLD = 3; // Switch to long polling after 3 disconnects
+const POLLING_INTERVAL = 1000; // Poll every 1 second
 
 function ReadOnlyUpdateFieldComponent({ field, value, onValueUpdate, onRefresh }) {
   const socketRef = useRef(null);
+  const disconnectCountRef = useRef(0);
+  const pollingIntervalRef = useRef(null);
+  const [connectionMode, setConnectionMode] = useState('websocket'); // 'websocket' or 'polling'
 
   useEffect(() => {
     if (!field.appname || !field.data_key) return;
 
     let socket = null;
     let isActive = true;
+
+    // Long polling function
+    const startLongPolling = async () => {
+      if (!isActive) return;
+      
+      console.log(`Starting long polling for ${field.name}`);
+      setConnectionMode('polling');
+      
+      const poll = async () => {
+        if (!isActive) return;
+        
+        try {
+          const token = localStorage.getItem('auth_token');
+          if (!token) {
+            console.error(`No auth token found for ${field.name}`);
+            return;
+          }
+
+          const response = await fetch(
+            `${API_BASE_URL}/apps/${field.appname}/data/${field.data_key}`,
+            {
+              headers: {
+                'Authorization': `Bearer ${token}`
+              }
+            }
+          );
+
+          if (!response.ok) {
+            if (response.status === 401) {
+              console.error('Authentication failed. Please re-login.');
+              return;
+            }
+            throw new Error('Failed to fetch data');
+          }
+
+          const data = await response.json();
+          if (isActive) {
+            onValueUpdate(field.name, data.result || '');
+            if (data.refresh === true && onRefresh) {
+              console.log(`Refresh flag received for ${field.name}, triggering app refresh`);
+              onRefresh();
+            }
+          }
+        } catch (error) {
+          console.error(`Long polling error for ${field.name}:`, error);
+        }
+      };
+
+      // Initial poll
+      await poll();
+      
+      // Set up interval for subsequent polls
+      pollingIntervalRef.current = setInterval(poll, POLLING_INTERVAL);
+    };
+
+    // Stop long polling
+    const stopLongPolling = () => {
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current);
+        pollingIntervalRef.current = null;
+      }
+    };
 
     const initializeWebSocket = async () => {
       try {
@@ -33,6 +101,8 @@ function ReadOnlyUpdateFieldComponent({ field, value, onValueUpdate, onRefresh }
 
         socket.on('connect', () => {
           console.log(`Connected to WebSocket for ${field.name}`);
+          disconnectCountRef.current = 0; // Reset disconnect count on successful connect
+          setConnectionMode('websocket');
           
           // Send auth message with token
           socket.send(`auth ${token}`);
@@ -66,6 +136,17 @@ function ReadOnlyUpdateFieldComponent({ field, value, onValueUpdate, onRefresh }
 
         socket.on('disconnect', () => {
           console.log(`Disconnected from WebSocket for ${field.name}`);
+          disconnectCountRef.current += 1;
+          
+          if (disconnectCountRef.current >= DISCONNECT_THRESHOLD) {
+            console.warn(`WebSocket disconnected ${disconnectCountRef.current} times for ${field.name}. Switching to long polling.`);
+            if (socket) {
+              socket.disconnect();
+              socket = null;
+              socketRef.current = null;
+            }
+            startLongPolling();
+          }
         });
 
         // Connect after setting up all handlers
@@ -81,6 +162,7 @@ function ReadOnlyUpdateFieldComponent({ field, value, onValueUpdate, onRefresh }
     // Cleanup on unmount
     return () => {
       isActive = false;
+      stopLongPolling();
       if (socketRef.current) {
         socketRef.current.disconnect();
         socketRef.current = null;
@@ -90,7 +172,14 @@ function ReadOnlyUpdateFieldComponent({ field, value, onValueUpdate, onRefresh }
 
   return (
     <div className="field">
-      <label>{field.name}</label>
+      <label>
+        {field.name}
+        {connectionMode === 'polling' && (
+          <span className="connection-mode-badge" title="Using long polling due to WebSocket issues">
+            {' '}(polling)
+          </span>
+        )}
+      </label>
       <textarea
         value={value || ''}
         readOnly

@@ -21,6 +21,13 @@
   text-transform: capitalize;
 }
 
+.connection-mode-badge {
+  font-size: 0.75rem;
+  color: #ff9800;
+  font-weight: normal;
+  text-transform: none;
+}
+
 .field input[type="text"],
 .field textarea,
 .field select {
